@@ -143,16 +143,16 @@ Remove-Item Env:NPM_CONFIG_OTP
 
 The verification step was tested on the v1.7.1 artifact: it accepts the right tag and refuses another tag or a changed file. The complete workflow has not run. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers), checked on 2026-12-24.
 
-## Protection of `main`
+## Protection of `main` and version tags
 
-Active since 2026-12-24 as two [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets):
+Active since 2026-12-24. `main` has two [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets):
 
 - **main: keep history** blocks force pushes and deletion, for everyone.
 - **main: pull request and checks** requires a pull request, with no approval needed, and these checks: Node 22 and 24 on Linux, macOS and Windows, `codeql` and `dependency-audit`. A repository admin can merge a pull request without them in an emergency, but cannot push directly.
 
 A job that is renamed in `ci.yml` or `security.yml` has to be renamed in the ruleset too. Otherwise every pull request waits for a check that never comes.
 
-Recommended, not active: a ruleset for the tags `v*` that blocks updates and deletion.
+The tags `v*` have their own ruleset, **version tags: never change**: a version tag can be created, but not moved or deleted, by anyone. If a tag is wrong, release a new version.
 
 ## Full
 
