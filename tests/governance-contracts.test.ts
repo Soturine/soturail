@@ -34,7 +34,7 @@ describe("capability and governance foundations", () => {
     await expect(provider.evaluate("test", { ...base, capability: "unknown", approval: "not-required" })).resolves.toMatchObject({ verdict: "deny" });
     await expect(provider.evaluate("test", { ...base, capability: "command.run", approval: "missing" })).resolves.toMatchObject({ verdict: "deny" });
     await expect(provider.evaluate("test", { ...base, capability: "command.run", approval: "approved" })).resolves.toMatchObject({ verdict: "allow" });
-    await expect(new AgtAcsGovernanceProvider().evaluate("test", { ...base, capability: "project.read", approval: "not-required" })).resolves.toMatchObject({ verdict: "unavailable" });
+    await expect(new AgtAcsGovernanceProvider().evaluate("test")).resolves.toMatchObject({ verdict: "unavailable" });
   });
 });
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ensureWorkspace } from "../src/core/config.js";
 import { buildProgram, isCliEntrypoint } from "../src/cli.js";
-import { runReleasePreflight, verifyPackedPackage } from "../src/core/release-preflight.js";
+import { auditGates, parseAudit, runReleasePreflight, verifyPackedPackage } from "../src/core/release-preflight.js";
 import { selfDoctor, writeSelfReport } from "../src/core/self-dogfood.js";
 import { SOTURAIL_VERSION } from "../src/core/version.js";
 import { makeSotuRailLikeFixture, tempRoot, writeFile } from "./helpers/workspace.js";
@@ -142,19 +142,32 @@ describe("release reliability", () => {
     expect(result.gates.find((gate) => gate.id === "release_notes")?.ok).toBe(false);
   });
 
-  it("keeps runtime audit and npm pack release gates clean", async () => {
-    const result = await runReleasePreflight(process.cwd(), { runAudit: true, runPack: true });
+  // The live advisory state is checked by the Security and release workflows and by `release check`:
+  // a newly published advisory is not a regression of the commit under test.
+  it("blocks release on runtime findings and on an audit that did not answer", () => {
+    const clean = parseAudit(JSON.stringify({ vulnerabilities: {}, metadata: { vulnerabilities: { total: 0 } } }));
+    const finding = parseAudit(JSON.stringify({ vulnerabilities: { zod: {} }, metadata: { vulnerabilities: { total: 1 } } }));
+    const registryError = parseAudit(JSON.stringify({ message: "request to registry failed", error: { summary: "" } }));
+    expect(auditGates(clean, clean)).toMatchObject({ runtimeOk: true, fullOk: true });
+    expect(auditGates(clean, finding)).toMatchObject({ runtimeOk: true, fullOk: true, fullDetails: expect.stringContaining("dev-only: zod") });
+    expect(auditGates(finding, finding)).toMatchObject({ runtimeOk: false, fullOk: false, runtimeDetails: expect.stringContaining("zod") });
+    for (const unknown of [registryError, parseAudit("<html>502</html>"), parseAudit("")]) {
+      expect(auditGates(unknown, unknown)).toMatchObject({ runtimeOk: false, fullOk: false, runtimeDetails: expect.stringContaining("unknown") });
+      expect(auditGates(clean, unknown)).toMatchObject({ fullOk: false });
+    }
+  });
+
+  it("keeps the npm pack release gates clean", async () => {
+    const result = await runReleasePreflight(process.cwd(), { runAudit: false, runPack: true });
     const packedGate = result.gates.find((gate) => gate.id === "packed_package_cli_version");
 
-    expect(result.gates.find((gate) => gate.id === "runtime_audit")?.ok).toBe(true);
     expect(result.gates.find((gate) => gate.id === "npm_pack_no_raw_logs")?.ok).toBe(true);
     expect(result.gates.find((gate) => gate.id === "required_github_files_present")?.ok).toBe(true);
     expect(packedGate?.ok, packedGate?.details).toBe(true);
     expect(packedGate?.details).toContain("strategy=installed_tarball_cli_no_npx_no_global");
     expect(packedGate?.details).toContain("help_exit_code=0");
-    // Build (prepack), two npm audits and a tarball install: ~25 s locally, 63–92 s on hosted
-    // Windows runners, over 120 s on slow ones (failed e5f1c15 and 767cdab). The budget guards
-    // against hangs; it is not a performance assertion.
+    // Build (prepack) and a tarball install; slow Windows runners needed over 120 s. The budget
+    // guards against hangs; it is not a performance assertion.
   }, 240000);
 
   it("detects stale CLI metadata inside a packed tarball", async () => {

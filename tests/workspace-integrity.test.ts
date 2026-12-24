@@ -29,7 +29,7 @@ describe("WorkspaceGuard", () => {
 
   it("reports a missing path plainly and keeps the ENOENT code", async () => {
     const guard = new WorkspaceGuard(await temporaryProject());
-    const error = await guard.resolveProjectPath("does/not/exist.txt").catch((caught: NodeJS.ErrnoException) => caught);
+    const error = await guard.resolveProjectPath("does/not/exist.txt").then(() => { throw new Error("expected a rejection"); }, (caught: NodeJS.ErrnoException) => caught);
     expect(error.message).toMatch(/^Path not found: .*exist\.txt$/);
     expect(error.message).not.toMatch(/realpath/);
     expect(error.code).toBe("ENOENT");

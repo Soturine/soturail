@@ -43,7 +43,8 @@ interface ProcessResult {
 }
 
 interface AuditSummary {
-  total: number;
+  /** Null when npm did not report a total. */
+  total: number | null;
   names: string[];
 }
 
@@ -370,29 +371,20 @@ export async function runReleasePreflight(
   if (runAudit) {
     const runtime = await runProcess("npm", ["audit", "--omit=dev", "--json"], resolvedRoot, true);
     runtimeAudit = parseAudit(runtime.stdout);
-    addGate(
-      gates,
-      "runtime_audit",
-      "runtime npm audit",
-      runtime.code === 0 && runtimeAudit.total === 0,
-      runtimeAudit.total === 0 ? "0 runtime vulnerabilities" : `${runtimeAudit.total} runtime findings: ${runtimeAudit.names.join(", ")}`
-    );
-
     const full = await runProcess("npm", ["audit", "--json"], resolvedRoot, true);
     fullAudit = parseAudit(full.stdout);
+    addGate(gates, "runtime_audit", "runtime npm audit", auditGates(runtimeAudit, fullAudit).runtimeOk, auditGates(runtimeAudit, fullAudit).runtimeDetails);
   } else {
     addGate(gates, "runtime_audit", "runtime npm audit", true, "skipped by test options", false);
   }
 
-  const fullAuditDevOnly = fullAudit.total === 0 || (runtimeAudit.total === 0 && fullAudit.total >= runtimeAudit.total);
+  const { fullOk: fullAuditDevOnly, fullDetails } = auditGates(runtimeAudit, fullAudit);
   addGate(
     gates,
     "full_audit_explained",
     "full npm audit explanation",
     fullAuditDevOnly,
-    fullAudit.total === 0
-      ? "0 full audit findings"
-      : `${fullAudit.total} full audit findings treated as dev-only: ${fullAudit.names.join(", ")}`
+    fullDetails
   );
 
   return {
@@ -685,16 +677,28 @@ async function docsScopeContamination(root: string): Promise<string[]> {
   return findings;
 }
 
-function parseAudit(text: string): AuditSummary {
+/** Read `npm audit --json`. A registry error is also valid JSON, so a missing total is unknown, never zero. */
+export function parseAudit(text: string): AuditSummary {
   try {
     const parsed = JSON.parse(text) as { metadata?: { vulnerabilities?: { total?: number } }; vulnerabilities?: Record<string, unknown> };
     return {
-      total: parsed.metadata?.vulnerabilities?.total ?? 0,
+      total: parsed.metadata?.vulnerabilities?.total ?? null,
       names: Object.keys(parsed.vulnerabilities ?? {})
     };
   } catch {
-    return { total: -1, names: [] };
+    return { total: null, names: [] };
   }
+}
+
+export function auditGates(runtime: AuditSummary, full: AuditSummary): { runtimeOk: boolean; runtimeDetails: string; fullOk: boolean; fullDetails: string } {
+  const unknown = "npm audit returned no result (registry or network error); vulnerabilities are unknown";
+  return {
+    runtimeOk: runtime.total === 0,
+    runtimeDetails: runtime.total === null ? unknown : runtime.total === 0 ? "0 runtime vulnerabilities" : `${runtime.total} runtime findings: ${runtime.names.join(", ")}`,
+    // Development-only findings are explained rather than blocking; an unknown result is not explained.
+    fullOk: full.total === 0 || (full.total !== null && runtime.total === 0),
+    fullDetails: full.total === null ? unknown : full.total === 0 ? "0 full audit findings" : `${full.total} full audit findings${runtime.total === 0 ? " treated as dev-only" : ""}: ${full.names.join(", ")}`
+  };
 }
 
 async function runProcess(command: string, args: string[], cwd: string, allowFailure = false): Promise<ProcessResult> {

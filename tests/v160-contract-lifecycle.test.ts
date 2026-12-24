@@ -21,11 +21,11 @@ afterEach(async () => {
 const passCheck = `"${process.execPath}" -e "process.exit(0)"`;
 const git = (root: string, args: string[]) => exec("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: root });
 
-async function committedProject(): Promise<string> {
+async function committedProject(options: { ignoreRuntimeState?: boolean } = {}): Promise<string> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-lifecycle-"));
   temporaryDirectories.push(root);
   await git(root, ["init", "-q"]);
-  await fs.writeFile(path.join(root, ".gitignore"), ".soturail/\n");
+  await fs.writeFile(path.join(root, ".gitignore"), options.ignoreRuntimeState === false ? "node_modules/\n" : ".soturail/\n");
   await fs.mkdir(path.join(root, "src"), { recursive: true });
   await fs.mkdir(path.join(root, "docs"), { recursive: true });
   await fs.writeFile(path.join(root, "src", "auth.ts"), "export const ttl = 30;\n");

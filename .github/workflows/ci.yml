@@ -1,8 +1,17 @@
 name: CI
 
+# Pull requests cover branches; push covers main. Running both for one branch doubled every job.
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   node:
@@ -37,5 +46,4 @@ jobs:
       - name: Agent qualification oracle controls
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: node benchmarks/agent-qualification/harness/validate-oracles.mjs
-      - run: npm audit
       - run: cargo test --manifest-path native/soturail-native/Cargo.toml
