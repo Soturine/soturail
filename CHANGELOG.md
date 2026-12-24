@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [1.7.0]
+## [1.7.0] - 2026-12-24
 
 Trustworthy evidence and confined paths; see `docs/releases/RELEASE_NOTES_v1.7.0.md`.
 
