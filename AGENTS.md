@@ -4,9 +4,10 @@ Use this file as the concise entrypoint for agents working in a SotuRail reposit
 
 ## Workflow
 
-- Run `soturail index`, then use `soturail read <file> --query "goal"` instead of dumping the repository.
-- Run commands through `soturail run -- <command...>` so the redacted summary and recoverable raw record stay linked.
-- Define material work with a Change Contract. Treat Authority Gate and Readiness Gate as independent; both must pass.
+- Scale the process to the risk. For a small, low-risk change, use your own file and search tools, run the relevant checks and report honestly; nothing else is required.
+- Run checks you will cite through `soturail run --summary-only -- <command...>`: the output is printed once and the full log stays recoverable with `soturail expand <raw_id>`.
+- Use `soturail read <file> --query "goal"` for large files and for paths that come from untrusted input. Do not dump the repository.
+- Define material work (several modules, security, data, public contracts, release) with a Change Contract. Treat Authority Gate and Readiness Gate as independent; both must pass.
 - Treat generated, reviewed, verified, runtime-observed, human-approved, blocked, inferred, and stale as distinct states.
 
 ## Invariants

@@ -27,4 +27,4 @@ Recommended entry points:
 - docs/security/threat-model.md
 - docs/reference/commands/v1.6-commands.md
 - ROADMAP.md
-- docs/releases/RELEASE_NOTES_v1.6.0.md
+- CHANGELOG.md
