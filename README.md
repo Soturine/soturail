@@ -57,7 +57,7 @@ SotuRail is useful when you want an AI coding agent to work with more discipline
 
 ## Install
 
-SotuRail v1.6 requires **Node.js 22 or newer**.
+SotuRail requires **Node.js 22 or newer**.
 
 Install globally:
 
@@ -179,7 +179,7 @@ soturail.capabilities
 
 Skills are portable operating procedures for agents. They explain **when and how** to use SotuRail capabilities without duplicating the implementation.
 
-SotuRail v1.6 ships eight bundled Skills:
+SotuRail ships eight bundled Skills:
 
 | Skill | Purpose |
 |---|---|
@@ -657,6 +657,7 @@ Recommended entry points:
 - [MCP](docs/rails/hosts/mcp.md)
 - [Threat Model](docs/security/threat-model.md)
 - [Roadmap](ROADMAP.md)
+- [v1.7 Release Notes](docs/releases/RELEASE_NOTES_v1.7.0.md)
 - [v1.6 Release Notes](docs/releases/RELEASE_NOTES_v1.6.0.md)
 - [Português](docs/pt-BR/)
 

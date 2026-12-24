@@ -34,6 +34,7 @@ SotuRail v1.6 documentation is organized by task and architecture. Start with th
 - [v1.5 Commands](reference/commands/v1.5-commands.md)
 - [v1.6 Commands](reference/commands/v1.6-commands.md)
 - [Migration to v1.6](getting-started/migration-v1.6.md)
+- [v1.7.0 Release Notes](releases/RELEASE_NOTES_v1.7.0.md)
 - [v1.6.0 Release Notes](releases/RELEASE_NOTES_v1.6.0.md)
 - [Schema Contracts](reference/schemas/schema-contracts.md)
 - [v1 Contract](reference/contracts/v1-contract.md)
