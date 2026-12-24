@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { appendJsonl, getWorkspacePaths, readJsonl } from "./config.js";
+import { appendJsonl, appendJsonlAll, getWorkspacePaths, readJsonl } from "./config.js";
 
 export interface DedupeRecord {
   kind?: "output";
@@ -41,6 +41,9 @@ export function sha256Text(text: string): string {
 }
 
 export class DedupeStore {
+  /** Blocks known before this store appended any; one output looks up hundreds of blocks. */
+  private lookupBlocks?: Promise<DedupeBlockRecord[]> | undefined;
+
   constructor(private readonly root = process.cwd()) {}
 
   async findReusable(outputHash: string, exitCode: number): Promise<DedupeRecord | null> {
@@ -67,14 +70,9 @@ export class DedupeStore {
     return records.filter((record) => record.kind === undefined || record.kind === "output");
   }
 
-  async appendBlock(record: DedupeBlockRecord): Promise<void> {
-    const paths = getWorkspacePaths(this.root);
-    await appendJsonl(paths.dedupeIndex, record);
-  }
-
-  async appendBlockHit(record: DedupeBlockHitRecord): Promise<void> {
-    const paths = getWorkspacePaths(this.root);
-    await appendJsonl(paths.dedupeIndex, record);
+  async appendBlocks(records: Array<DedupeBlockRecord | DedupeBlockHitRecord>): Promise<void> {
+    this.lookupBlocks = undefined;
+    await appendJsonlAll(getWorkspacePaths(this.root).dedupeIndex, records);
   }
 
   async readBlocks(): Promise<DedupeBlockRecord[]> {
@@ -94,7 +92,7 @@ export class DedupeStore {
     normalizedHash: string,
     options: { recentWindow: number; allowSimilar: boolean }
   ): Promise<DedupeBlockRecord | null> {
-    const blocks = await this.readBlocks();
+    const blocks = await (this.lookupBlocks ??= this.readBlocks());
     const recent = blocks.slice(-Math.max(1, options.recentWindow));
     for (const block of [...recent].reverse()) {
       if (block.block_sha256 === hash || (options.allowSimilar && block.normalized_sha256 === normalizedHash)) {

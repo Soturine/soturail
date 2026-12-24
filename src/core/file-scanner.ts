@@ -2,8 +2,11 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { SotuRailConfig } from "./config.js";
 import { writeJson } from "./config.js";
+import { gitProjectFiles } from "./git.js";
 
 const ALWAYS_IGNORED_DIRS = new Set([".git", ".soturail", "node_modules", "dist", "build", "coverage"]);
+/** Never project content, at any depth. Names such as `build` can be source directories below the root. */
+const IGNORED_AT_ANY_DEPTH = new Set([".git", ".soturail", "node_modules"]);
 const ALWAYS_IGNORED_PATH_PREFIXES = ["benchmarks/reports", "benchmarks/results"];
 const ALWAYS_IGNORED_FILES = [/\.tgz$/i, /npm-debug\.log$/i];
 
@@ -89,11 +92,13 @@ function basename(relativePath: string): string {
 
 function ruleMatches(rule: GitignoreRule, relativePath: string, isDirectory: boolean): boolean {
   const normalized = normalizeForIgnore(relativePath);
-  if (rule.directoryOnly && !isDirectory && !normalized.startsWith(`${rule.pattern}/`)) {
-    return false;
-  }
-
   if (rule.directoryOnly) {
+    // Without a slash, a directory rule applies at every level.
+    if (!rule.anchored && !rule.pattern.includes("/")) {
+      const segments = normalized.split("/");
+      const matches = rule.pattern.includes("*") ? (segment: string) => globToRegExp(rule.pattern).test(segment) : (segment: string) => segment === rule.pattern;
+      return (isDirectory ? segments : segments.slice(0, -1)).some(matches);
+    }
     return normalized === rule.pattern || normalized.startsWith(`${rule.pattern}/`);
   }
 
@@ -122,10 +127,7 @@ export function isIgnoredByRules(relativePath: string, isDirectory: boolean, rul
 export function isAlwaysIgnored(relativePath: string, isDirectory: boolean): boolean {
   const normalized = normalizeForIgnore(relativePath);
   const firstSegment = normalized.split("/")[0] ?? normalized;
-  if (isDirectory && ALWAYS_IGNORED_DIRS.has(firstSegment)) {
-    return true;
-  }
-  if (ALWAYS_IGNORED_DIRS.has(firstSegment)) {
+  if (ALWAYS_IGNORED_DIRS.has(firstSegment) || normalized.split("/").some((segment) => IGNORED_AT_ANY_DEPTH.has(segment))) {
     return true;
   }
   if (!isDirectory && ALWAYS_IGNORED_FILES.some((pattern) => pattern.test(normalized))) {
@@ -218,6 +220,30 @@ function extractSymbols(relativePath: string, text: string): { symbols: Extracte
   return { symbols, contracts };
 }
 
+/**
+ * What belongs to the project. Git answers for its own work trees: nested .gitignore files,
+ * exclude files and worktrees of other tools are its rules, not ours. Elsewhere the root
+ * .gitignore is applied by the simplified matcher above.
+ */
+async function ignoreFilter(root: string): Promise<(relativePath: string, isDirectory: boolean) => boolean> {
+  const listed = await gitProjectFiles(root);
+  // Empty also when an outer repository ignores the project directory itself.
+  if (!listed?.length) {
+    const rules = await readGitignore(root);
+    return (relativePath, isDirectory) => isIgnoredByRules(relativePath, isDirectory, rules);
+  }
+  const files = new Set<string>();
+  const directories = new Set<string>();
+  for (const file of listed) {
+    // A nested repository is reported as `dir/`: it is another project.
+    if (file.endsWith("/")) continue;
+    const name = file.normalize("NFC");
+    files.add(name);
+    for (let end = name.lastIndexOf("/"); end > 0 && !directories.has(name.slice(0, end)); end = name.lastIndexOf("/", end - 1)) directories.add(name.slice(0, end));
+  }
+  return (relativePath, isDirectory) => !(isDirectory ? directories : files).has(relativePath.normalize("NFC"));
+}
+
 async function readGitignore(root: string): Promise<GitignoreRule[]> {
   try {
     const raw = await fs.readFile(path.resolve(root, ".gitignore"), "utf8");
@@ -229,7 +255,7 @@ async function readGitignore(root: string): Promise<GitignoreRule[]> {
 
 export async function scanRepository(root: string, config: SotuRailConfig): Promise<RepoMap> {
   const resolvedRoot = path.resolve(root);
-  const rules = await readGitignore(resolvedRoot);
+  const isIgnored = await ignoreFilter(resolvedRoot);
   const files: RepoMapFile[] = [];
   const stats: ScanStats = { scanned_files: 0, ignored_files: 0, ignored_directories: 0 };
   const ignoredExtensions = new Set(config.ignore_extensions.map((ext) => ext.replace(/^\./, "").toLowerCase()));
@@ -247,7 +273,7 @@ export async function scanRepository(root: string, config: SotuRailConfig): Prom
       }
 
       if (entry.isDirectory()) {
-        if (isAlwaysIgnored(relative, true) || isIgnoredByRules(relative, true, rules)) {
+        if (isAlwaysIgnored(relative, true) || isIgnored(relative, true)) {
           stats.ignored_directories += 1;
           continue;
         }
@@ -260,7 +286,7 @@ export async function scanRepository(root: string, config: SotuRailConfig): Prom
         continue;
       }
 
-      if (isAlwaysIgnored(relative, false) || isIgnoredByRules(relative, false, rules)) {
+      if (isAlwaysIgnored(relative, false) || isIgnored(relative, false)) {
         stats.ignored_files += 1;
         continue;
       }

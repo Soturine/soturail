@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
+import { appendNewRecords, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import type { BrainClaimKind, BrainClaimRecord, BrainGapRecord } from "./project-brain.js";
 import { initBrain } from "./project-brain.js";
 import { makeRailId, pathExists, sha256Text, summarizeText } from "./rail-utils.js";
@@ -86,7 +86,7 @@ export async function reverseClaims(target: string, root = process.cwd()): Promi
     }
   }
   const paths = getWorkspacePaths(root);
-  const added = await appendRecordsIfNew(paths.brainClaimsFile, claims);
+  const added = await appendNewRecords(paths.brainClaimsFile, claims);
   return {
     claims,
     output: [
@@ -171,7 +171,7 @@ export async function reverseGaps(root = process.cwd()): Promise<{ gaps: BrainGa
       createdAt: now
     });
   }
-  const added = await appendRecordsIfNew(paths.brainGapsFile, gaps);
+  const added = await appendNewRecords(paths.brainGapsFile, gaps);
   const markdownPath = path.join(paths.brainDir, "gaps.md");
   await fs.writeFile(markdownPath, [
     "# Reverse Specification Gaps",
@@ -363,17 +363,5 @@ function renderSpec(title: string, claims: BrainClaimRecord[]): string {
     ...(claims.flatMap((claim) => claim.validatedBy).length > 0 ? [...new Set(claims.flatMap((claim) => claim.validatedBy))].map((item) => `- ${item}`) : ["- none yet"]),
     ""
   ].join("\n");
-}
-
-async function appendRecordsIfNew<T extends { id: string }>(filePath: string, records: T[]): Promise<number> {
-  const existing = new Set((await readJsonl<T>(filePath)).map((record) => record.id));
-  let added = 0;
-  for (const record of records) {
-    if (existing.has(record.id)) continue;
-    await appendJsonl(filePath, record);
-    existing.add(record.id);
-    added += 1;
-  }
-  return added;
 }
 

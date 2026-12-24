@@ -108,6 +108,12 @@ export async function gitChangedFiles(root: string): Promise<GitStatusEntry[] | 
   return status?.entries.filter((entry) => !isRuntimeState(entry.path)) ?? null;
 }
 
+/** Project files Git tracks or would track, relative to `root`; null when Git cannot answer. */
+export async function gitProjectFiles(root: string): Promise<string[] | null> {
+  const result = await runGit(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], 30000);
+  return result.ok ? result.stdout.split("\0").filter(Boolean) : null;
+}
+
 export async function getCurrentGitCommit(root = process.cwd()): Promise<string | null> {
   const result = await runGit(root, ["rev-parse", "HEAD"]);
   return result.ok ? result.stdout.trim() || null : null;

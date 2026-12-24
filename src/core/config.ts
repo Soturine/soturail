@@ -440,6 +440,18 @@ export async function appendJsonl(filePath: string, value: unknown): Promise<voi
   await artifactStore.appendJsonl(filePath, value);
 }
 
+export async function appendJsonlAll(filePath: string, values: readonly unknown[]): Promise<void> {
+  await artifactStore.appendJsonlAll(filePath, values);
+}
+
+/** Append the records whose id is not stored yet; returns how many were added. */
+export async function appendNewRecords<T extends { id: string }>(filePath: string, records: readonly T[]): Promise<number> {
+  const known = new Set((await readJsonl<T>(filePath)).map((record) => record.id));
+  const added = records.filter((record) => !known.has(record.id) && known.add(record.id));
+  await appendJsonlAll(filePath, added);
+  return added.length;
+}
+
 export async function readJsonl<T>(filePath: string): Promise<T[]> {
   try {
     const result = await artifactStore.readJsonl<T>(filePath);

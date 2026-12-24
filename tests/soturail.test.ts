@@ -331,7 +331,7 @@ describe("dedupe", () => {
       similarMode: "off"
     });
     for (const block of first.newBlocks) {
-      await store.appendBlock({ kind: "block", ...block });
+      await store.appendBlocks([{ kind: "block", ...block }]);
     }
 
     const second = await applyBlockDedupe(`${safeBlock}\n${errorBlock}`, store, {

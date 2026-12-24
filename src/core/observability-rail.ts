@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { appendJsonl, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
+import { appendJsonlAll, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import { sha256Text } from "./rail-utils.js";
 
 export type ObservabilitySeverity = "info" | "warning" | "error";
@@ -34,7 +34,7 @@ export async function collectObservability(root = process.cwd()): Promise<{ even
   const existing = await readJsonl<ObservabilityEvent>(paths.events).catch(() => []);
   const existingIds = new Set(existing.map((item) => item.id));
   const newEvents = candidates.filter((item) => !existingIds.has(item.id));
-  for (const item of newEvents) await appendJsonl(paths.events, item);
+  await appendJsonlAll(paths.events, newEvents);
   await writeTimeline(root);
   return {
     events: newEvents,
