@@ -10,6 +10,7 @@ import { registerCapabilitiesCommand } from "./commands/capabilities.js";
 import { registerCandidatesCommand } from "./commands/candidates.js";
 import { registerContractCommand } from "./commands/contract.js";
 import { registerDedupeCommand } from "./commands/dedupe.js";
+import { registerDepsCommand } from "./commands/deps.js";
 import { registerDiagramCommand } from "./commands/diagram.js";
 import { registerDoctorCommand } from "./commands/doctor.js";
 import { registerEvalCommand } from "./commands/eval.js";
@@ -73,6 +74,7 @@ export function buildProgram(): Command {
   registerContextCommand(program);
   registerDashboardCommand(program);
   registerDedupeCommand(program);
+  registerDepsCommand(program);
   registerDiagramCommand(program);
   registerEvalCommand(program);
   registerEvidenceCommand(program);

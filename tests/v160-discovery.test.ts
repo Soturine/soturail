@@ -47,7 +47,7 @@ describe("self-describing agent surface", () => {
     const level2 = JSON.parse(await callMcpTool("soturail.skills.list", { name: "soturail-change" }, root));
     expect(level2).toMatchObject({ level: 2, name: "soturail-change" });
     expect(level2.instructions).toContain("## Workflow");
-    expect(level2.requirements.unavailable).toEqual(expect.arrayContaining(["structural.impact", "dependency.docs"]));
+    expect(level2.requirements.unavailable).toEqual(expect.arrayContaining(["structural.impact"]));
     const level3 = JSON.parse(await callMcpTool("soturail.skills.list", { name: "soturail-core", resource: "references/trust-states.md" }, root));
     expect(level3.content).toContain("SotuRail only");
     await expect(callMcpTool("soturail.skills.list", { name: "soturail-core", resource: "../soturail-change/SKILL.md" }, root)).rejects.toThrow();
