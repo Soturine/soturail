@@ -1,0 +1,39 @@
+name: npm Publish
+
+# Started by hand on a tag. It publishes the tarball that Release Provenance built and attested, not a
+# new build. It has no token: it works only after soturail is configured on npmjs.com to trust this
+# workflow. See docs/reference/commands/release-workflow.md.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+      id-token: write
+    env:
+      TAG: ${{ github.ref_name }}
+      REPOSITORY: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Get the tarball of this tag and check its attestation
+        run: |
+          run_id=$(gh run list --repo "$REPOSITORY" --workflow release-provenance.yml --branch "$TAG" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then echo "No successful Release Provenance run for $TAG." >&2; exit 1; fi
+          gh run download "$run_id" --repo "$REPOSITORY" --name "soturail-$TAG-release-artifacts" --dir release
+          tarball=$(find release -name "soturail-${TAG#v}.tgz")
+          test -f "$tarball"
+          gh attestation verify "$tarball" --repo "$REPOSITORY" --signer-workflow "$REPOSITORY/.github/workflows/release-provenance.yml" --source-ref "refs/tags/$TAG"
+          echo "TARBALL=./$tarball" >> "$GITHUB_ENV"
+      - run: npm publish "$TARBALL" --access public
