@@ -8,12 +8,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Planned for the next minor release.
 
+### Security
+
+- Require patched dependencies: MCP server SDK (`>=2.6.0`, advisories affect `<2.3.0`) and zod (`>=4.6.6`).
+- Every command that reads or writes a file named by the caller goes through `WorkspaceGuard`. Context offload and restore, ingest, format, validate, memory, diagram, reverse, spec, run workspace, workflow and agent export/install accepted paths or ids that left the project; some of them could write there.
+- Guard errors repeat the path the caller wrote. They used to include the resolved absolute path, which reached MCP clients.
+
+### Fixed
+
+- **Evidence that looked current when it was not.** The workspace fingerprint treated a failed `git status` as a clean tree and missed repeated edits in monorepo packages and in dirty files over 10 MB. `evidence collect` marked checks as verified that ran before the code changed. A command that passes while the workspace changes no longer counts; run it again. Unknown Git state never counts as clean.
+- Contract scope covers the whole repository, so changes in sibling packages are reported. The foundation digest now covers the baseline commit; contracts created earlier stay valid.
+- Execution envelopes also attest the workspace, contract and capability registry, and refuse a governance verdict given for another payload.
+- Deleted, renamed and non-ASCII files no longer block evidence as missing sources.
+- The repository index follows Git's own file list. It used to include nested worktrees of other tools, nested `node_modules` and paths excluded by nested `.gitignore` files.
+- `release check` treats an unreadable `npm audit` report as a failure instead of zero findings.
+
 ### Changed
+
+- `context select` reports routing authority per dimension (`expert`, `role`); `authority` can be `mixed`.
+- Records are appended in batches. Brain, reverse, observability and dedupe commands no longer lock, reread and flush the file once per record.
 
 - **`soturail init` is minimal by default**: it creates only `.soturail/` and never writes outside it. The previous starter set (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/`, `examples/`) is opt-in with `soturail init --with-docs`, still without overwriting existing files.
 
 ### Added
 
+- The MCP server offers the bundled Skills through the official MCP Skills extension (`io.modelcontextprotocol/skills`, SEP-2640). `soturail.skills.list` stays for hosts without it.
+- `soturail contract verify --receipt` keeps a verdict with the digests of the logs behind it; `soturail contract receipts <file>` re-checks each receipt as current, stale, altered or unreadable. A receipt never satisfies readiness.
+- `soturail deps docs <package>`: declared, locked and installed version of an npm package and the documents shipped with it, offline. The `dependency.docs` capability is no longer unavailable.
 - `soturail run --summary-only`: agent mode that does not mirror output live and prints the reduced summary or, when that is not smaller, the redacted output once, plus a one-line `raw_id` trailer. The default tee mode printed the full output and a summary on top, so `soturail run` always cost an agent more tokens than running the command directly. The core and debug Skills now use it.
 - Real-agent qualification suite (`benchmarks/agent-qualification/`, repository tool, not shipped): 12 oracle-scored tasks, baseline / Skills / Skills+MCP arms on Claude Code and Codex, oracle controls in CI, readiness classified from SotuRail verdict codes, and a deterministic dogfood of the published package.
 

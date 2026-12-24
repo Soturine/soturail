@@ -66,7 +66,7 @@ The agent may propose candidates, interpretations and decisions. Only source-bac
 
 ## Milestone D — Agent Skill & Semantic Surface (v1.6 primary)
 
-Status: **delivered in v1.6.0** — see the [tracker](docs/roadmap/verified-control-plane-implementation-tracker.md). `structural.impact` and `dependency.docs` remain declared `unavailable` until providers exist.
+Status: **delivered in v1.6.0** — see the [tracker](docs/roadmap/verified-control-plane-implementation-tracker.md). `structural.impact` remains declared `unavailable` until a provider exists; `dependency.docs` now answers from installed npm packages.
 
 v1.6 makes SotuRail self-describing and directly usable by coding agents.
 
@@ -111,7 +111,7 @@ Next:
 
 - Context Spine and escalation policy;
 - agent-directed context selection using declared capabilities and task semantics;
-- DependencyDocsProvider with version/source provenance;
+- online or non-npm sources for `dependency.docs` (the installed-package source is delivered);
 - ContextTransformProvider with loss classes;
 - OKF interchange;
 - optional multilingual semantic retrieval after benchmark.

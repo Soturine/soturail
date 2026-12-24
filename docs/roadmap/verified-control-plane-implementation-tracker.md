@@ -57,7 +57,9 @@ The v1.6 starting state, heuristic/parser classification and checkpoint plan are
 | STR-001 | StructuralProvider NativeLite | 1.7+ | [>] | heuristic index exists | gating benchmark pending (qualification found no structural need on small repos) | [qualification results](../audits/v1.7.0-real-agent-qualification-results.md) §6 | Objective symbol/freshness/impact facts; do not evolve into a stack/language-specific semantic-rule engine. |
 | INT-005 | Local SQLite/FTS index | 1.7+ | [>] | JSON index remains canonical | provider/index tests | roadmap | Rebuildable cache only; deletion never destroys truth. |
 | KNW-001 | Knowledge drift / re-attestation | 1.6.x | [~] | fingerprint/hash freshness and cleanup shipped | one-byte/rename/delete pass | artifact/context docs | Full dependency propagation and explicit re-attestation remain. |
-| VER-001 | Evidence Receipts | 1.6.x | [>] | evidence foundation in 1.5.0 | pending | roadmap | Receipt links contract, envelope, verdict, checks and outcome. |
+| DEP-001 | Dependency docs (`dependency.docs`) | next minor | [~] | `dependency-docs.ts`; `soturail deps docs` | dependency docs suite | provider architecture | Installed npm version and shipped documents, offline. Other ecosystems, lockfiles and online sources remain. |
+| MCP-SKL | MCP Skills extension (SEP-2640) | next minor | [~] | `mcp-server.ts` through the official SDK | stdio conformance in MCP integrity | Skill Rail | Bundled Skills served and read over stdio. Loading by a real host is not verified. |
+| VER-001 | Evidence Receipts | next minor | [~] | `readiness-receipt.ts`; `contract verify --receipt`, `contract receipts` | contract lifecycle suite | contracts and verification | Receipt links contract revision, workspace, verdict and raw log digests. Envelope and outcome links wait for OUT-001. |
 | OUT-001 | Outcome Ledger | 1.7+ | [>] | pending | pending | roadmap | Append-only accepted/rejected outcome tracking with provenance. |
 | RUN-002 | RuntimeProvider / Conductor | Later | [>] | pending | pending | roadmap | Optional approval-gated coordination; never required for the agent-native Skill surface. |
 
@@ -74,9 +76,9 @@ The v1.6 starting state, heuristic/parser classification and checkpoint plan are
 | HIST-005 | Knowledge/Code Graph command surface | [>] | Gated behind structural benchmark and evidence-backed edge semantics |
 | HIST-006 | Agent-governed trace/ledger/improve loop | [>] | Explicit human approval, comparative oracle, immutable evidence and rollback |
 | HIST-007 | Complete data-dependency re-attestation | [~] | Extend existing freshness primitives; do not duplicate trust gates |
-| HIST-008 | Release SBOM/install semantics | [ ] | Compare build-time and consumer-resolved dependency graphs and document supported claims |
-| HIST-009 | Native npm provenance / `gitHead` strategy | [>] | Separate owner decision about manual vs OIDC publish; GitHub byte attestations remain verified |
-| HIST-010 | Benchmark output retention | [ ] | Redacted/checksummed archival policy plus a gate preventing new raw-results Git bloat |
+| HIST-008 | Release SBOM/install semantics | [x] | SBOM states that it covers the build lockfile and has unique references; the manifest records a dirty tree; artifacts of a tagged version cannot be rebuilt from another commit |
+| HIST-009 | Native npm provenance / `gitHead` strategy | [>] | Owner decision. [Trusted publishing](https://docs.npmjs.com/trusted-publishers) needs npm 11.5.1+, `id-token: write` and a trusted publisher configured on npmjs.com; provenance is then automatic |
+| HIST-010 | Benchmark output retention | [x] | `harness/archive.mjs` packs, verifies and restores with redaction and checksums; a test rejects new per-run directories. Published runs stay in Git |
 | HIST-011 | Agent efficiency/relevance | [~] | Real-agent tests completed as pilot; no promoted small-task correctness benefit |
 | HIST-012 | v1.6.1 publication/registry smoke | [x] | [Release notes](../releases/RELEASE_NOTES_v1.6.1.md): canonical npm bytes, 7-project smoke, GitHub provenance and tag identity |
 
@@ -118,7 +120,7 @@ Statuses use this tracker's legend; no item is promoted to `[x]` on doc intent a
 | 4 — results and StructuralProvider gate | see git log | see CI | `7306686` |
 | pilots + false-not-ready metric + rescore | `134657f` | red: docs:check scanned recorded agent output; fixed in `ea38a86` | `a843573` |
 
-Known CI risk: on `windows-latest` + Node 22 the brain-eval and npm-pack integration tests use 31–92 s of their 60/120 s budgets on a normal runner; a slow runner times all three out together (`e5f1c15`). Not caused by product changes; tracked rather than masked by larger timeouts.
+The Windows timeouts seen here came from the product, not only the runner: records were appended one lock and flush at a time, and the package gates packed twice. Both are fixed; see the [2026-12-24 evolution ledger](../audits/2026-12-24-evolution-ledger.md).
 
 
 ## Foundation

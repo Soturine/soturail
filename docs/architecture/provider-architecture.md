@@ -47,6 +47,10 @@ Structural, dependency-doc, context-transform, runtime, registry, integration an
 
 Provider facts live in Capability Descriptor v2 (`providers.class`, `candidates[].status`, `fallback`, `availability`, `localization.limitations`), so a Skill or agent sees availability and degradation without provider-specific code. Only `GovernanceProvider` has a runtime interface today (`health`, `validate`, `capabilities`, fail-closed verdicts). A shared runtime base for health, provenance, timeout and error classification is deferred until a second provider interface (structural or dependency docs) is implemented, to avoid an abstraction with a single consumer.
 
+## Dependency documentation
+
+`dependency.docs` answers from the installed npm package only: which version is in use, and which documents came with it. It is offline and reports what it cannot establish as unknown. An online provider can be added behind the same contract if it returns the source, version and digest of what it found. It must not present another version as the installed one.
+
 ## Semantic routing rule
 
 Do not add a provider merely to replace agent reasoning with another hardcoded classifier.
