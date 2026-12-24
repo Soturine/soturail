@@ -52,7 +52,7 @@ function yarnVersions(raw: string, { name, declared }: LockQuery): string[] {
 }
 
 function bunVersions(raw: string, { name, projectName }: LockQuery): string[] {
-  const entries = new Map([...raw.matchAll(/^\s*"([^"\s]+)": \["([^"\s]+)"/gm)].map((match) => [match[1], match[2]] as const));
+  const entries = new Map([...raw.matchAll(/^[ \t]*"([^"\s]+)": \["([^"\s]+)"/gm)].map((match) => [match[1], match[2]] as const));
   // A workspace package that needs another version than the root has an entry of its own.
   const id = entries.get(`${projectName}/${name}`) ?? entries.get(name);
   return id?.startsWith(`${name}@`) ? exact(id.slice(name.length + 1)) : [];

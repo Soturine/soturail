@@ -39,6 +39,14 @@ describe("secret redaction", () => {
     for (const command of ["npm run secret:scan", "npm run token:refresh -- --all", "git commit -m 'rotate token'"]) expect(redactText(command)).toEqual({ text: command, redactions: [] });
   });
 
+  it("stays fast on very long lines", () => {
+    const hostile = ["sk-a-", "TOKEN", "token", "token:", "eyJaaaaaaaaaaaa-", "eyJaaaaaaaaaaaa.", "secret='", "Bearer ", "-----BEGIN ", "a", "A_", " "].map((part) => part.repeat(200_000 / part.length));
+    const start = performance.now();
+    for (const line of hostile) { redactText(line); redactSource(line); }
+    // Well under a second here. Without limits on the patterns it did not finish.
+    expect(performance.now() - start).toBeLessThan(10_000);
+  });
+
   it("keeps source code readable and line numbers right", () => {
     const code = [
       "interface Session { token: string; apiKey: ApiKey; secretName: 'primary' }",

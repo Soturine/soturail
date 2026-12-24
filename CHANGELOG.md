@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Looking for secrets in a very long log line took time that grew with the square of its length: a 200 KB line of one kind took 10 s, now 1.5 s.
 - `agents install` never replaces a backup. Running it twice lost the original `AGENTS.md` or other instruction file. `agents uninstall` keeps a copy of a file that was edited after the installation.
 - `hooks install` stops when it cannot create a backup. For prompt-only hosts it used to replace the file.
 - `soturail run` summaries no longer lose failures. The old reducers picked lines by keyword and dropped the rest without saying so: with `node --test` the name of the failing test and the received value disappeared, and `git log` became "none detected". One excerpt replaces the four reducers: start, end and every failure with its context, in order, and each gap says how many lines it hides.

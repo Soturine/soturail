@@ -21,6 +21,8 @@ export interface ReportSafetyResult {
   findings: string[];
 }
 
+// Logs can hold lines of many megabytes. A pattern that can start at every position needs a limit on how
+// far it looks, or one line stops the command.
 type Rule = { kind: string; pattern: RegExp; replace: (match: string, ...groups: string[]) => string };
 
 const PRIVATE_KEY: Rule = {
@@ -34,16 +36,16 @@ const KNOWN_TOKENS: Rule[] = [
   { kind: "github-token", pattern: /\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}\b/g, replace: () => "[REDACTED_GITHUB_TOKEN]" },
   { kind: "npm-token", pattern: /\bnpm_[A-Za-z0-9]{20,}\b/g, replace: () => "[REDACTED_NPM_TOKEN]" },
   { kind: "aws-access-key", pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, replace: () => "[REDACTED_AWS_KEY]" },
-  { kind: "provider-token", pattern: /\b(?:sk-(?:[a-z]+-)*(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{20,}|glpat-[\w-]{20,}|xox[abprs]-[\w-]{10,}|ya29\.[\w-]{20,}|AIza[\w-]{35})/g, replace: () => "[REDACTED_PROVIDER_TOKEN]" },
-  { kind: "jwt", pattern: /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/g, replace: () => "[REDACTED_JWT]" }
+  { kind: "provider-token", pattern: /\b(?:sk-(?=[A-Za-z0-9_-]{0,200}\d)[A-Za-z0-9_-]{20,}|glpat-[\w-]{20,}|xox[abprs]-[\w-]{10,}|ya29\.[\w-]{20,}|AIza[\w-]{35})/g, replace: () => "[REDACTED_PROVIDER_TOKEN]" },
+  { kind: "jwt", pattern: /\beyJ[\w-]{10,2000}\.eyJ[\w-]{10,8000}\.[\w-]{10,}/g, replace: () => "[REDACTED_JWT]" }
 ];
 const LOG_RULES: Rule[] = [
   PRIVATE_KEY,
   { kind: "authorization-header", pattern: /Authorization["']?\s*:\s*[^\r\n]+/gi, replace: () => "Authorization: [REDACTED]" },
   { kind: "bearer-token", pattern: /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, replace: () => "Bearer [REDACTED]" },
   // "npm run secret:scan" names a script. Commands are compared with contract checks, so it must stay as it is.
-  { kind: "secret-assignment", pattern: /(\b(?:password|token|secret|api[_-]?key)(?:["']?\s*=\s*|["']\s*:\s*|\s*:\s+|:(?=\S*\d))["']?)(?!\[REDACTED)[^"'\s,}[{]+/gi, replace: (_match, prefix) => `${prefix}[REDACTED]` },
-  { kind: "env-secret", pattern: /^([ \t]*[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*)[ \t]*=[ \t]*(?!\[REDACTED)[^\r\n]+/gim, replace: (_match, name) => `${name}=[REDACTED]` },
+  { kind: "secret-assignment", pattern: /(\b(?:password|token|secret|api[_-]?key)(?:["']?\s*=\s*|["']\s*:\s*|\s*:\s+|:(?=\S{0,200}\d))["']?)(?!\[REDACTED)[^"'\s,}[{]+/gi, replace: (_match, prefix) => `${prefix}[REDACTED]` },
+  { kind: "env-secret", pattern: /^([ \t]*(?=[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY))[A-Z0-9_]+)[ \t]*=[ \t]*(?!\[REDACTED)[^\r\n]+/gim, replace: (_match, name) => `${name}=[REDACTED]` },
   // Last, so that a named field keeps its name: TOKEN=[REDACTED].
   ...KNOWN_TOKENS
 ];
@@ -54,7 +56,7 @@ const SOURCE_RULES: Rule[] = [
   ...KNOWN_TOKENS,
   {
     kind: "secret-literal",
-    pattern: /((?:password|passwd|secret|token|api[_-]?key|credential)\w*["']?\s*[:=]\s*(["'`]))(?!\[REDACTED)(?=[^"'`]*\d)(?=[^"'`]*[A-Za-z])[\w+/=.~!@#%^&*-]{12,}(?=\2)/gi,
+    pattern: /((?:password|passwd|secret|token|api[_-]?key|credential)\w{0,40}["']?\s*[:=]\s*(["'`]))(?!\[REDACTED)(?=[^"'`]*\d)(?=[^"'`]*[A-Za-z])[\w+/=.~!@#%^&*-]{12,}(?=\2)/gi,
     replace: (match, prefix) => (/\.[a-z]{1,4}$/.test(match) ? match : `${prefix}[REDACTED]`)
   }
 ];
