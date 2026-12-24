@@ -126,6 +126,8 @@ describe("dependency docs", () => {
     it("finds the declaration only where dependencies are declared", async () => {
       const declared = async (pyproject: string) => (await resolveDependencyDocs("my-lib", await python({ files: { "pyproject.toml": pyproject } }))).version.declared;
       expect(await declared('[project]\nname = "app"\ndependencies = [\n  "x[a]>=1", # "my-lib==0"\n  "my_lib[b] ~= 1.4; python_version > \'3.8\'",\n]\n')).toBe("~= 1.4");
+      // Ran for longer than anyone would wait before the expression had a single way to read a comment.
+      expect(await declared("[project]\ndependencies = [" + "#".repeat(5000))).toBeNull();
       expect(await declared('[dependency-groups]\ndev = ["my-lib"]\n')).toBe("any version");
       expect(await declared('[tool.poetry.group.dev.dependencies]\nmy-lib = { version = "^1.0", extras = ["b"] }\n')).toBe("^1.0");
       expect(await declared('[project]\nname = "my-lib"\nkeywords = ["my-lib"]\ndependencies = []\n[tool.x]\nitems = ["my-lib>=3"]\n')).toBeNull();

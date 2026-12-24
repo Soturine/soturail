@@ -166,7 +166,7 @@ function pyprojectRequirement(raw: string, wanted: string): string | undefined {
     const header = /^[ \t]*\[([^\]\n]+)\]/.exec(table)?.[1]?.replace(/["'\s]/g, "") ?? "";
     // Only arrays of requirement strings. The same name can appear in keywords or tool settings.
     const strings = header === "project"
-      ? /^dependencies\s*=\s*\[((?:[\s,]|#[^\n]*|"[^"\n]*"|'[^'\n]*')*)\]/m.exec(table)?.[1]
+      ? /^dependencies\s*=\s*\[((?:[\s,]|#[^\n]*\n|"[^"\n]*"|'[^'\n]*')*)\]/m.exec(table)?.[1]
       : header === "project.optional-dependencies" || header === "dependency-groups" ? table.slice(table.indexOf("\n") + 1) : undefined;
     for (const literal of strings?.matchAll(/#[^\n]*|"([^"\n]*)"|'([^'\n]*)'/g) ?? []) {
       const requirement = parseRequirement(literal[1] ?? literal[2] ?? "");

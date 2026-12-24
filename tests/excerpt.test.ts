@@ -83,7 +83,7 @@ for(let i=0;i<120;i++)test("later "+i,()=>{});`);
   it("does not leak a secret and repeats the failure when the same command fails again", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-excerpt-run-"));
     try {
-      await fs.writeFile(path.join(root, "fail.cjs"), `for(let i=0;i<300;i++)console.log("step "+i+" complete");console.log("error: api_key=sk-test-${"a1B2".repeat(8)} rejected");for(let i=0;i<300;i++)console.log("step "+i+" complete");process.exit(3)`);
+      await fs.writeFile(path.join(root, "fail.cjs"), `for(let i=0;i<300;i++)console.log("step "+i+" complete");console.log("error: api_key=sk-test-${"a1B2".repeat(8)} rejected");for(let i=0;i<300;i++)console.log("step "+i+" complete");process.exitCode=3`);
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const result = await executeRunCommand(["node", "fail.cjs"], { summaryOnly: true }, root);
         expect(result.exitCode).toBe(3);
