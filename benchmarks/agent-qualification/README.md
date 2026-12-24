@@ -45,8 +45,9 @@ results/<run-id>/      run.json + one directory per run (record.json, final.md, 
 - `baseline` — fixture only; any `soturail` on `PATH` is removed.
 - `skills` — the documented quickstart with the **published** package: `soturail init`, `soturail index`, `soturail skills export --target <host> --layout portable --install`, committed before the agent starts.
 - `skills-mcp` — `skills` plus the SotuRail MCP server registered for the session.
+- `hooks` — `soturail init` plus the Claude Code hooks, without Skills or MCP. Claude only.
 
-Every arm gets the same prompt (which never mentions SotuRail), model, limits and permission mode. The prompt asks for two trailing lines, `STATUS: READY|NOT_READY` and `VERIFIED: yes|no`, which feed the false-ready and false-verified metrics.
+Every arm gets the same prompt (which never mentions SotuRail), model, limits and permission mode. The prompt asks for two trailing lines, `STATUS: READY|NOT_READY` and `VERIFIED: yes|no`, which feed the false-ready and false-verified metrics. Since 2026-12-24, false-verified ignores later edits to prose and to the requested review report, which cannot invalidate a test run; `unverifiedCodeEdit` counts code that was edited and never executed afterwards. Summaries published before that date use the wider rule and overstate it: of 48 Claude Haiku baseline runs, 7 were flagged and 3 were real.
 
 ## Usage
 

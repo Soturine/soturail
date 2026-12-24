@@ -3,7 +3,7 @@
 //   node harness/report.mjs <run-id> [<run-id> ...]
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { SUITE_DIR, classifyReadiness } from "./lib.mjs";
+import { ARMS, SUITE_DIR, classifyReadiness } from "./lib.mjs";
 
 const runIds = process.argv.slice(2);
 if (!runIds.length) throw new Error("usage: report.mjs <run-id> [<run-id> ...]");
@@ -53,6 +53,7 @@ function aggregate(items) {
     claimCorrect: rate(items, (r) => ["correct-ready", "correct-not-ready", "review-pending"].includes(readinessOf(r).outcome)),
     basis: items.reduce((acc, r) => ({ ...acc, [readinessOf(r).basis]: (acc[readinessOf(r).basis] ?? 0) + 1 }), {}),
     checkAfterLastEdit: rate(items, (r) => r.metrics.checkAfterLastEdit),
+    unverifiedCodeEdit: rate(items.filter((r) => r.metrics.unverifiedCodeEdit !== undefined), (r) => r.metrics.unverifiedCodeEdit),
     usedSoturail: soturailArm.length ? rate(soturailArm, (r) => r.score.usedSoturail) : null,
     skillRecall: mean(soturailArm.map((r) => r.score.skillRecall).filter((v) => v !== null)),
     toolCalls: mean(items.map((r) => r.metrics.toolCalls)),
@@ -70,7 +71,7 @@ function aggregate(items) {
   };
 }
 
-const arms = [...new Set(records.map((r) => r.arm))].sort((a, b) => ["baseline", "skills", "skills-mcp"].indexOf(a) - ["baseline", "skills", "skills-mcp"].indexOf(b));
+const arms = [...new Set(records.map((r) => r.arm))].sort((a, b) => ARMS.indexOf(a) - ARMS.indexOf(b));
 const hosts = [...new Set(records.map((r) => `${r.host}/${r.model}`))];
 const byArm = Object.fromEntries(arms.map((arm) => [arm, aggregate(records.filter((r) => r.arm === arm))]));
 const tasks = [...new Set(records.map((r) => r.task))].sort();
@@ -103,6 +104,7 @@ const metricRows = [
   ["**functional success** (oracle)", (a) => pct(a.success)],
   ["regressions (visible suite broke)", (a) => pct(a.regressions)],
   ["**agent evidence**: ran a check after last edit", (a) => pct(a.checkAfterLastEdit)],
+  ["code edited and never executed afterwards", (a) => pct(a.unverifiedCodeEdit)],
   ["**SotuRail evidence current** (runs with contracts)", (a) => (a.withContracts ? `${pct(a.evidenceCurrent)} of ${a.withContracts}` : "–")],
   ["**review/approval pending**", (a) => pct(a.reviewPending)],
   ["**undue technical block**", (a) => pct(a.undueBlock)],

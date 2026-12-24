@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- The summary printed by `soturail run` is redacted. In 1.7.1 and earlier, a secret in a line that the summary kept was shown, although the full output was redacted.
+- The Claude Code guard hook works in projects with `"type": "module"`, where it failed on every call and blocked nothing. It also refuses `git push` and `sudo` at the start of a command, and no longer refuses a harmless command because of its description.
+
+### Fixed
+
+- `soturail run` summaries no longer lose failures. The old reducers picked lines by keyword and dropped the rest without saying so: with `node --test` the name of the failing test and the received value disappeared, and `git log` became "none detected". One excerpt replaces the four reducers: start, end and every failure with its context, in order, and each gap says how many lines it hides.
+- `run --summary-only` shows the result again when the output repeats an earlier run, instead of pointing to a `raw_id` that the agent may not have.
+- `hooks install claude` stops without changes when `.claude/settings.json` cannot be parsed. It used to replace the file. The first backup is no longer overwritten by later installs.
+- `hooks uninstall` removes what was installed and keeps later edits by the user. For Claude it removed nothing.
+
+### Added
+
+- The Claude Code hooks ask once for a check when code changed and nothing was executed after that. Optional; no benefit has been measured yet ([limits](docs/hooks/claude.md)).
+
+### Changed
+
+- The optional native reducers run only with `--native` or `--engine native`.
+
 ## [1.7.1] - 2026-12-24
 
 First 1.7 release on npm. The product code is the same as in the v1.7.0 tag.
