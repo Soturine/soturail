@@ -364,11 +364,11 @@ describe("branding assets", () => {
 
 describe("reducers and benchmarks", () => {
   it("preserves critical developer command signals and raw recovery hints", () => {
-    const tsc = compressOutput("tsc --noEmit", "src/app.ts(12,7): error TS2322: Type 'string' is not assignable to type 'number'.\n", "raw-tsc");
-    const vitest = compressOutput("npm test", "FAIL tests/app.test.ts > saves user\nAssertionError: expected 1 to be 2\n    at tests/app.test.ts:8:12\n", "raw-vitest");
-    const npmInstall = compressOutput("npm install", "npm WARN deprecated left-pad@1.0.0\n3 moderate severity vulnerabilities\nRun npm audit for details\n", "raw-npm");
-    const docker = compressOutput("docker logs app", "2026-05-21T00:00:00Z info ok\n2026-05-21T00:00:01Z ERROR connection refused\n", "raw-docker");
-    const java = compressOutput("java Main", "Exception in thread \"main\" java.lang.NullPointerException\n\tat com.example.Main.main(Main.java:12)\n", "raw-java");
+    const tsc = compressOutput("src/app.ts(12,7): error TS2322: Type 'string' is not assignable to type 'number'.\n", "raw-tsc");
+    const vitest = compressOutput("FAIL tests/app.test.ts > saves user\nAssertionError: expected 1 to be 2\n    at tests/app.test.ts:8:12\n", "raw-vitest");
+    const npmInstall = compressOutput("npm WARN deprecated left-pad@1.0.0\n3 moderate severity vulnerabilities\nRun npm audit for details\n", "raw-npm");
+    const docker = compressOutput("2026-05-21T00:00:00Z info ok\n2026-05-21T00:00:01Z ERROR connection refused\n", "raw-docker");
+    const java = compressOutput("Exception in thread \"main\" java.lang.NullPointerException\n\tat com.example.Main.main(Main.java:12)\n", "raw-java");
 
     expect(tsc.summary).toContain("src/app.ts(12,7)");
     expect(tsc.summary).toContain("Raw log: soturail expand raw-tsc");
