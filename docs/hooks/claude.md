@@ -1,30 +1,28 @@
-# Claude Hooks
+# Claude Code Hooks
 
-SotuRail includes conservative Claude safe-hooks and MCP guidance.
+Optional. The hooks run inside Claude Code, so they work even when the agent does not choose a SotuRail Skill.
 
 ```bash
-soturail hooks install --agent claude --mode safe-hooks --dry-run
-soturail hooks install --agent claude --mode safe-hooks
-soturail hooks install --agent claude --mode mcp
-soturail hooks uninstall --agent claude
-soturail hooks export --agent claude
-soturail hooks prompt-only claude
+soturail hooks install claude --dry-run
+soturail hooks install claude
+soturail hooks uninstall claude
 ```
 
-Generated files:
+| Event | What the hook does |
+|---|---|
+| Before a shell command | Refuses recursive forced deletion, `sudo`, `git push`, piping a download into a shell and raw disk copies |
+| After an edit or a command | Notes that a code file changed, or that a command executed code |
+| When the agent finishes | If code changed and nothing was executed after that, asks once for a check, or for a clear statement that the change was not verified |
 
-- `.claude/settings.json`
-- `.claude/hooks/soturail-pre-tool-use.js`
-- `.claude/hooks/soturail-post-tool-use.js`
+Installing writes `.claude/hooks/soturail.cjs` and adds entries to `.claude/settings.json`. Your other settings and hooks stay, and the first version of the file is kept as `settings.json.soturail.bak`. If the settings file cannot be parsed, nothing is changed. Uninstalling removes only what SotuRail added.
 
-Existing files are backed up with `.soturail.bak` before being changed.
+The notes live in `.soturail/hooks/sessions/`, which Git ignores. They hold file names and no command text.
 
-The pre-tool hook inspects incoming tool payload text when Claude Code provides it. It blocks obvious destructive shell commands, including recursive deletion, `sudo`, `git push`, downloaded script piping and raw disk copy patterns. It also suggests `soturail run` for tests, builds and logs.
+## Limits
 
-The hook never routes `git push` through `soturail run`.
+- The guard matches command text. It stops common accidents, not a determined bypass, and it does not replace Claude Code permissions.
+- The reminder is not evidence and does not affect readiness. It sees edits made with the edit tools, not files changed by a shell command.
+- It does not judge whether the executed command was the right check or whether it passed.
+- Effect: in 10 repetitions of one task with Claude Haiku, the hooks recorded events correctly, raised no false alarm and cost about 4% more. The agent always verified its work without them too, so no benefit was shown.
 
-Review generated settings and scripts before relying on them. SotuRail should never auto-install unreviewed third-party skills, hooks or scripts.
-
-## Limitation
-
-Claude Code hook schemas may vary by installed version. SotuRail writes a conservative documented template; if your Claude Code release expects a different schema, copy the generated command into the supported hook slot manually.
+If you installed the hooks with SotuRail 1.7 or earlier, install them again: the old scripts did not run in projects with `"type": "module"` and let `git push` and `sudo` through at the start of a command.

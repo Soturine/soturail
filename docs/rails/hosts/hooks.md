@@ -18,9 +18,9 @@ soturail hooks export --agent codex
 soturail hooks export --agent antigravity
 ```
 
-Installers create backups before modifying existing files. Dry-run prints every file that would change. If a host config location is uncertain, SotuRail generates prompt-only guidance instead of guessing.
+Installers back up a file before the first change to it, and `uninstall` removes only what SotuRail added. Dry-run prints every file that would change. If a host config location is uncertain, SotuRail generates prompt-only guidance instead of guessing.
 
-Claude safe-hooks write `.claude/settings.json` and hook scripts under `.claude/hooks/`. The pre-tool hook blocks destructive command shapes and suggests `soturail run` for tests, builds and logs.
+Claude hooks block destructive commands and ask once for a check when code changed after the last execution. See [Claude Code Hooks](../../hooks/claude.md) for what they write and their limits.
 
 Always review generated hooks before enabling them. SotuRail should never auto-install unreviewed third-party skills, hooks or scripts.
 

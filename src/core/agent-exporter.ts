@@ -551,9 +551,12 @@ function claudeSafeHooks(): string {
   return [
     "# SotuRail Claude Safe Hooks",
     "",
-    "Review this template before enabling it in Claude Code.",
+    "Preview and install with:",
     "",
-    "The hook should block destructive shell patterns, warn about `git push`, and suggest `soturail run` for tests/builds/logs.",
+    "    soturail hooks install claude --dry-run",
+    "    soturail hooks install claude",
+    "",
+    "The hook blocks destructive shell commands, `sudo` and `git push`. When code changed after the last command that executed code, it asks the agent once to run a check before finishing.",
     "",
     "Do not enable arbitrary shell execution through MCP."
   ].join("\n") + "\n";
