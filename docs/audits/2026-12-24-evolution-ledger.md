@@ -59,7 +59,8 @@ A review of the full diff found eight more defects, all fixed with tests. Six ca
 
 Decisions only the owner can make:
 
-- `LICENSE` holds the short Apache notice, not the license text, so GitHub cannot identify it.
 - npm trusted publishing has to be configured on npmjs.com.
 - `main` has no branch protection.
-- Version, tag, GitHub release and npm publication.
+- Tag, GitHub release and npm publication of v1.7.0, which is prepared.
+
+Decided by the owner after this round: PR #4 merged, full license text added, version set to 1.7.0.

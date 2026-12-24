@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Planned for the next minor release.
+## [1.7.0]
+
+Trustworthy evidence and confined paths; see `docs/releases/RELEASE_NOTES_v1.7.0.md`.
 
 ### Security
 
@@ -27,7 +29,7 @@ Planned for the next minor release.
 
 - `context select` reports routing authority per dimension (`expert`, `role`); `authority` can be `mixed`.
 - Records are appended in batches. Brain, reverse, observability and dedupe commands no longer lock, reread and flush the file once per record.
-
+- `LICENSE` holds the full Apache-2.0 text instead of the short notice. The terms do not change.
 - **`soturail init` is minimal by default**: it creates only `.soturail/` and never writes outside it. The previous starter set (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `docs/`, `examples/`) is opt-in with `soturail init --with-docs`, still without overwriting existing files.
 
 ### Added
