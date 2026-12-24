@@ -1,18 +1,15 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import { z } from "zod";
 import { artifactStore } from "./artifact-store.js";
-import { ChangeContractSchema, contractFoundationDigest, createChangeContract, digestSources, type ChangeContract, type ChangeContractInput, type ReadinessSnapshot } from "./change-contract.js";
+import { ChangeContractSchema, contractFoundationDigest, matchesFoundationDigest, createChangeContract, digestSources, type ChangeContract, type ChangeContractInput, type ReadinessSnapshot } from "./change-contract.js";
 import { ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
-import type { RawRunRecord } from "./raw-store.js";
+import { runBinding, type RawRunRecord } from "./raw-store.js";
 import { reason, type TrustReason } from "./trust-decision.js";
 import { createWorkspaceFingerprint } from "./workspace-fingerprint.js";
-import { WorkspaceGuard } from "./workspace-guard.js";
-
-const execFileAsync = promisify(execFile);
+import { gitWorkTree, isRuntimeState, runGit, toProjectPath } from "./git.js";
+import { assertArtifactId, WorkspaceGuard } from "./workspace-guard.js";
 
 // Contract lifecycle: the baseline is immutable provenance; readiness evaluates
 // the current workspace. Revisions preserve lineage instead of mutating files.
@@ -57,6 +54,8 @@ export interface LifecycleSnapshot extends ReadinessSnapshot {
   baselineWorkspaceFingerprint: string;
   integrity: ContractIntegrity;
   checkEvidence: Array<{ check: string; state: "current-pass" | "current-fail" | "stale" | "missing"; rawId?: string }>;
+  /** Every run consulted: required checks, runtime checks and criterion commands. */
+  runEvidence: LifecycleSnapshot["checkEvidence"];
   satisfiedBy: { criteria: Record<string, "recorded-evidence" | "human-attestation">; runtimeEvidence: string[]; independentReview: string | null; humanApproval: string | null };
   assertions: { criteria: string[]; checks: string[]; runtimeEvidence: boolean; independentReview: boolean; humanApproval: boolean; source: "caller" };
 }
@@ -76,6 +75,7 @@ export async function readContractFile(file: string, root = process.cwd()): Prom
 }
 
 export function contractRevisionPath(id: string, revision: number): string {
+  assertArtifactId(id, "contract id");
   return revision <= 1 ? `${id}.json` : `${id}.r${revision}.json`;
 }
 
@@ -85,7 +85,7 @@ export async function contractIntegrity(contract: ChangeContract, root = process
     return { state: "legacy", reasons: [] };
   }
   const reasons: TrustReason[] = [];
-  if (contract.foundationDigest !== contractFoundationDigest(contract)) reasons.push(reason("contract_modified", "Contract foundation was edited after creation; create a revision with `soturail contract revise`."));
+  if (!matchesFoundationDigest(contract)) reasons.push(reason("contract_modified", "Contract foundation was edited after creation; create a revision with `soturail contract revise`."));
   for (const source of contract.foundationSources ?? []) {
     const current = await digestSources([source.path], root).then((items) => items[0]?.sha256).catch(() => null);
     if (current !== source.sha256) reasons.push(reason("contract_source_changed", `Contract source ${current === null ? "is missing" : "changed"}: ${source.path}`, source.path));
@@ -176,7 +176,7 @@ export async function recordContractAttestation(
     method: "interactive-cli-confirmation",
     attestedAt: new Date().toISOString()
   });
-  const name = `contract-${contract.id}-r${receipt.contractRevision}-${receipt.kind}-${createHash("sha256").update(JSON.stringify(receipt)).digest("hex").slice(0, 12)}.json`;
+  const name = `contract-${assertArtifactId(contract.id, "contract id")}-r${receipt.contractRevision}-${receipt.kind}-${createHash("sha256").update(JSON.stringify(receipt)).digest("hex").slice(0, 12)}.json`;
   const target = path.join(getWorkspacePaths(root).receiptsDir, name);
   await artifactStore.writeJson(target, receipt);
   return { receipt, path: `.soturail/receipts/${name}` };
@@ -189,7 +189,7 @@ export async function buildReadinessSnapshot(contract: ChangeContract, root = pr
   const runState = (command: string) => {
     const run = [...runs].reverse().find((item) => normalizeCommand(item.command) === normalizeCommand(command));
     if (!run) return { check: command, state: "missing" as const };
-    if (run.workspace_fingerprint !== workspace.fingerprint) return { check: command, state: "stale" as const, rawId: run.raw_id };
+    if (runBinding(run, workspace.fingerprint) !== "current") return { check: command, state: "stale" as const, rawId: run.raw_id };
     return { check: command, state: run.exit_code === 0 ? "current-pass" as const : "current-fail" as const, rawId: run.raw_id };
   };
   const passes = (command: string) => runState(command).state === "current-pass";
@@ -235,6 +235,7 @@ export async function buildReadinessSnapshot(contract: ChangeContract, root = pr
     blockerDetails,
     integrity,
     checkEvidence,
+    runEvidence: [...new Map([...checkEvidence, ...runtimeEvidence, ...criteriaCommands].map((item) => [normalizeCommand(item.check), item])).values()],
     satisfiedBy: { criteria: satisfiedCriteria, runtimeEvidence: runtimeSatisfied ? contract.runtimeChecks ?? [] : [], independentReview: review?.by ?? null, humanApproval: approval?.by ?? null },
     assertions: { criteria: asserted.criteria ?? [], checks: asserted.checks ?? [], runtimeEvidence: asserted.runtimeEvidence === true, independentReview: asserted.independentReview === true, humanApproval: asserted.humanApproval === true, source: "caller" }
   };
@@ -277,11 +278,20 @@ async function findSupersedingRevision(contract: ChangeContract, root: string): 
 }
 
 async function filesChangedSince(baselineHead: string, root: string): Promise<string[]> {
-  const run = async (args: string[]) => (await execFileAsync("git", args, { cwd: root, windowsHide: true, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 })).stdout;
-  const tracked = await run(["diff", "--name-only", "-z", baselineHead]);
-  const untracked = await run(["ls-files", "--others", "--exclude-standard", "-z"]);
-  return [...new Set(`${tracked}\0${untracked}`.split("\0").filter(Boolean).map((file) => file.replace(/\\/g, "/")))]
-    .filter((file) => !file.startsWith(".soturail/"))
+  // The contract file is caller-controlled: only a commit id may reach the Git command line.
+  if (!/^[a-f0-9]{7,64}$/i.test(baselineHead)) throw new Error("Contract baselineHead is not a commit id.");
+  const workTree = await gitWorkTree(root);
+  const run = async (args: string[]) => {
+    const result = await runGit(root, args, 30000);
+    if (!result.ok) throw new Error(`Contract scope cannot be verified: git ${args[0]} failed.`);
+    return result.stdout;
+  };
+  if (!workTree) throw new Error("Contract scope cannot be verified outside a Git work tree.");
+  // Whole repository, translated to project paths: a change in a sibling package is out of scope, not invisible.
+  const tracked = await run(["diff", "--name-only", "--no-renames", "-z", baselineHead, "--"]);
+  const untracked = await run(["ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"]);
+  return [...new Set(`${tracked}\0${untracked}`.split("\0").filter(Boolean).map((file) => toProjectPath(workTree, file)))]
+    .filter((file) => !isRuntimeState(file))
     .sort();
 }
 

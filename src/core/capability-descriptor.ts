@@ -238,11 +238,13 @@ const V2_EXTENSIONS: Extension[] = [
     providers: nativeCore("release-preflight")
   },
   {
-    id: "dependency.docs", maturity: "planned", cli: null, output: "soturail.dependency-docs.v1", read: "project", write: "none", network: "optional", scope: "none", semanticKey: "dependency_docs",
-    display: { en: { title: "Version-matched dependency docs", summary: "Fetch documentation that matches the locked dependency version." }, "pt-BR": { title: "Docs de dependência por versão", summary: "Obtém documentação compatível com a versão travada da dependência." } },
-    providers: plannedProvider("dependency-docs", ["context7", "official-docs"], "semantic-worker"),
-    availability: "unavailable",
-    limitations: ["No provider is integrated yet; the agent must cite the upstream source and version it used."]
+    id: "dependency.docs", maturity: "experimental", cli: "deps docs <package>", output: "soturail.dependency-docs.v1", read: "project", write: "none", scope: "none", semanticKey: "dependency_docs",
+    display: { en: { title: "Version-matched dependency docs", summary: "Compare declared, locked and installed versions of an npm package and list the documents shipped with it." }, "pt-BR": { title: "Docs de dependência por versão", summary: "Compara as versões declarada, travada e instalada de um pacote npm e lista os documentos que vieram com ele." } },
+    inputs: [{ name: "package", type: "npm-package-name", required: true }],
+    trust: { producesObservedFacts: true },
+    providers: { class: "dependency-docs", candidates: [{ id: "installed-package", kind: "native", status: "implemented" }, { id: "official-docs", kind: "optional", status: "planned" }], fallback: "semantic-worker" },
+    availability: "degraded",
+    limitations: ["npm packages only, and only what the package ships; online documentation is not fetched. When it does not answer the question, the agent cites the upstream source and version it used."]
   },
   {
     id: "structural.impact", maturity: "planned", cli: null, output: "soturail.impact.v1", read: "workspace", write: "none", scope: "none", semanticKey: "structural_impact",

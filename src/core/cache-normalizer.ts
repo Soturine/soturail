@@ -2,7 +2,8 @@ import { readApprovedMemory } from "./approved-memory.js";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { appendJsonl, getWorkspacePaths, readJsonl } from "./config.js";
+import { artifactStore } from "./artifact-store.js";
+import { getWorkspacePaths, readJsonl } from "./config.js";
 import { estimateTokens } from "./token-estimator.js";
 
 export type CacheBlockType =
@@ -183,11 +184,7 @@ export async function buildCachePayload(
     };
   });
 
-  await fs.mkdir(path.dirname(paths.cacheBlocks), { recursive: true });
-  await fs.writeFile(paths.cacheBlocks, "", "utf8");
-  for (const block of blocks) {
-    await appendJsonl(paths.cacheBlocks, block);
-  }
+  await artifactStore.writeText(paths.cacheBlocks, blocks.map((block) => `${JSON.stringify(block)}\n`).join(""));
 
   const stableSections: CachePayloadSection[] = stableSources.map((source) => ({
     label: source.type,

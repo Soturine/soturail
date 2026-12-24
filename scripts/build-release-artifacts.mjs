@@ -8,6 +8,11 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 const root = process.cwd();
 const packageJson = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+// A released version has one set of bytes. Building it again from another commit would replace the local copy with a different package.
+const git = (...args) => exec("git", args, { cwd: root, windowsHide: true }).then((result) => result.stdout.trim()).catch(() => null);
+const released = await git("rev-parse", "--verify", "--quiet", `refs/tags/v${packageJson.version}^{commit}`);
+if (released && released !== await git("rev-parse", "HEAD")) throw new Error(`v${packageJson.version} is already tagged at ${released.slice(0, 7)}. Check out the tag, or bump the version first.`);
+
 const legacyReleaseDir = path.join(root, "dist", "release");
 const releaseDir = path.join(root, "release-artifacts", `v${packageJson.version}`);
 await fs.rm(legacyReleaseDir, { recursive: true, force: true });
@@ -32,11 +37,14 @@ for (const filePath of [tarballPath, sbomPath]) {
   files.push({ name: path.basename(filePath), bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") });
 }
 const head = await exec("git", ["rev-parse", "HEAD"], { cwd: root, windowsHide: true }).then((result) => result.stdout.trim()).catch(() => "UNAVAILABLE");
+// `commit` identifies the content only when nothing else was in the tree. Unknown is not clean.
+const workingTree = await exec("git", ["status", "--porcelain"], { cwd: root, windowsHide: true, maxBuffer: 10 * 1024 * 1024 }).then((result) => (result.stdout.trim() ? "dirty" : "clean")).catch(() => "unknown");
 const manifest = {
   schemaVersion: "soturail.release-artifacts.v1",
   version: packageJson.version,
   tag: `v${packageJson.version}`,
   commit: head,
+  workingTree,
   createdAt: new Date().toISOString(),
   files
 };
@@ -73,7 +81,9 @@ async function createSbom() {
         ...(metadata.resolved ? { externalReferences: [{ type: "distribution", url: metadata.resolved }] } : {})
       };
     })
-    .sort((left, right) => left["bom-ref"].localeCompare(right["bom-ref"]));
+    .sort((left, right) => left["bom-ref"].localeCompare(right["bom-ref"]))
+    // The same version installed at two locations is one component; references must be unique.
+    .filter((component, index, all) => component["bom-ref"] !== all[index - 1]?.["bom-ref"]);
   const rootRef = npmPurl(packageJson.name, packageJson.version);
   const directRefs = Object.keys(packageJson.dependencies ?? {})
     .map((name) => components.find((component) => component.name === name)?.["bom-ref"])
@@ -87,7 +97,8 @@ async function createSbom() {
     metadata: {
       timestamp: new Date().toISOString(),
       tools: { components: [{ type: "application", name: "soturail-release-artifacts", version: packageJson.version }] },
-      component: { type: "application", "bom-ref": rootRef, name: packageJson.name, version: packageJson.version, purl: rootRef }
+      component: { type: "application", "bom-ref": rootRef, name: packageJson.name, version: packageJson.version, purl: rootRef },
+      properties: [{ name: "soturail:sbom:scope", value: "Runtime dependencies in the lockfile used for this build. npm resolves the declared ranges again at install time, so an installation may contain newer versions." }]
     },
     components,
     dependencies: [{ ref: rootRef, dependsOn: directRefs }]

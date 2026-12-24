@@ -1,5 +1,4 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readProjectFile } from "./workspace-guard.js";
 
 export interface DuplicateKeyFinding {
   key: string;
@@ -25,8 +24,7 @@ export interface JsonValidationReport {
 }
 
 export async function validateJsonFile(file: string, options: { strict?: boolean } = {}, root = process.cwd()): Promise<JsonValidationReport> {
-  const absolute = path.resolve(root, file);
-  const raw = await fs.readFile(absolute, "utf8");
+  const raw = (await readProjectFile(file, root)).content.toString("utf8");
   const duplicateKeys = options.strict ? detectDuplicateKeys(raw) : [];
   const probableSecrets = detectProbableSecrets(raw);
   let parsed: unknown = null;

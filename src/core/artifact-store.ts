@@ -20,12 +20,18 @@ export class ArtifactStore {
   }
 
   async appendJsonl(filePath: string, value: unknown): Promise<void> {
+    await this.appendJsonlAll(filePath, [value]);
+  }
+
+  /** Append records under one lock, write and flush. Per-record appends reread and flush the file every time. */
+  async appendJsonlAll(filePath: string, values: readonly unknown[]): Promise<void> {
+    if (values.length === 0) return;
     await withFileLock(filePath, async () => {
       await fs.mkdir(path.dirname(filePath), { recursive: true });
       await recoverPartialJsonlTail(filePath);
       const handle = await fs.open(filePath, "a");
       try {
-        await handle.writeFile(`${JSON.stringify(value)}\n`, "utf8");
+        await handle.writeFile(values.map((value) => `${JSON.stringify(value)}\n`).join(""), "utf8");
         await handle.sync();
       } finally {
         await handle.close();

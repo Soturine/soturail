@@ -1,11 +1,10 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import type { Command } from "commander";
 import { ensureWorkspace, loadConfig } from "../core/config.js";
 import { MetricsStore } from "../core/metrics-store.js";
 import { isResponseMode, type ResponseMode } from "../core/response-policy.js";
 import { reduceAgentResponse } from "../compressors/agent-response-reducer.js";
 import { compareFormats, renderFormatCompare } from "../core/format-compare.js";
+import { readProjectFile } from "../core/workspace-guard.js";
 
 export interface FormatOptions {
   mode?: string;
@@ -18,8 +17,7 @@ export async function formatFile(file: string, options: FormatOptions = {}, root
   if (!isResponseMode(modeCandidate)) {
     throw new Error(`Unknown response compression mode "${modeCandidate}".`);
   }
-  const absolute = path.resolve(root, file);
-  const input = await fs.readFile(absolute, "utf8");
+  const input = (await readProjectFile(file, root)).content.toString("utf8");
   const result = reduceAgentResponse(input, modeCandidate as ResponseMode);
   await new MetricsStore(root).append({
     type: "response_format",

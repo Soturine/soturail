@@ -40,6 +40,8 @@ export interface RunExecutionResult {
   record: RawRunRecord;
 }
 
+const WORKSPACE_MOVED = "[soturail] The workspace changed while this command ran, so it is not evidence for the current state. Run it again.";
+
 function commandFromParts(parts: string[]): string {
   if (parts.length === 1) {
     return parts[0]?.trim() ?? "";
@@ -105,6 +107,7 @@ export async function executeRunCommand(
   const metrics = new MetricsStore(root);
   const dedupe = new DedupeStore(root);
   const log = await rawStore.createLog(command);
+  const before = await createWorkspaceFingerprint(root);
 
   // The tee mirrors output for humans; in summary-only mode it would duplicate what the agent reads.
   const runnerOptions = options.summaryOnly ? { ...options, terminalStdout: discard(), terminalStderr: discard() } : options;
@@ -133,6 +136,7 @@ export async function executeRunCommand(
       }
     : await compressOutputWithEngine(command, reducibleText, log.rawId, nativeInfo.available ? requestedEngine : "ts", root);
   const fingerprint = await createWorkspaceFingerprint(root);
+  const workspaceMoved = before.fingerprint !== fingerprint.fingerprint;
   const probableSecrets = redactText(result.rawText).redactions.length > 0;
   const expiresAt = new Date(new Date(log.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
   const record: RawRunRecord = {
@@ -148,6 +152,7 @@ export async function executeRunCommand(
     redaction_version: "soturail-redaction.v1",
     contains_probable_secrets: probableSecrets,
     workspace_fingerprint: fingerprint.fingerprint,
+    ...(workspaceMoved ? { workspace_changed_during_run: true } : {}),
     retention_policy: "local-30d-review-before-purge",
     expires_at: expiresAt
   };
@@ -162,12 +167,10 @@ export async function executeRunCommand(
   const netTokens = record.compressed_tokens_estimated + metadataTokens;
   await rawStore.appendRunRecord(record);
   if (blockDedupe) {
-    for (const block of blockDedupe.newBlocks) {
-      await dedupe.appendBlock({ kind: "block", ...block });
-    }
-    for (const hit of blockDedupe.reusedBlocks) {
-      await dedupe.appendBlockHit({ kind: "block_hit", ...hit });
-    }
+    await dedupe.appendBlocks([
+      ...blockDedupe.newBlocks.map((block) => ({ kind: "block" as const, ...block })),
+      ...blockDedupe.reusedBlocks.map((hit) => ({ kind: "block_hit" as const, ...hit }))
+    ]);
   }
   await dedupe.append({
     output_sha256: outputHash,
@@ -222,7 +225,7 @@ export async function executeRunCommand(
   if (options.summaryOnly) {
     const trailer = `[soturail] exit ${result.exitCode} · raw_id ${log.rawId} · full output: soturail expand ${log.rawId}`;
     const body = effective ? compression.summary : redactText(result.rawText).text;
-    return { rawId: log.rawId, exitCode: result.exitCode, summary: `${body.trimEnd()}\n${trailer}\n`, record };
+    return { rawId: log.rawId, exitCode: result.exitCode, summary: `${body.trimEnd()}\n${workspaceMoved ? `${WORKSPACE_MOVED}\n` : ""}${trailer}\n`, record };
   }
 
   const summary = [
@@ -233,6 +236,7 @@ export async function executeRunCommand(
     `Engine: ${compression.engine}`,
     `raw_id: ${log.rawId}`,
     `Recovery: soturail expand ${log.rawId}`,
+    ...(workspaceMoved ? [WORKSPACE_MOVED] : []),
     ...(blockDedupe && blockDedupe.reusedBlocks.length > 0
       ? [`Dedupe: reused ${blockDedupe.reusedBlocks.length} block(s), estimated_tokens_saved: ${blockDedupe.tokensSaved}`]
       : []),

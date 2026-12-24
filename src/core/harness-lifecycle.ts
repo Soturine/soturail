@@ -10,6 +10,7 @@ import {
   writeJson
 } from "./config.js";
 import { makeRailId, pathExists } from "./rail-utils.js";
+import { gitChangedFiles } from "./git.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -306,7 +307,7 @@ export async function generateHandoff(options: HandoffOptions = {}, root = proce
     "",
     "## Files changed",
     "",
-    ...(changedFiles.length > 0 ? changedFiles.map((file) => `- ${file}`) : ["- No Git working-tree changes detected."]),
+    ...(changedFiles === null ? ["- Git working-tree status unavailable."] : changedFiles.length > 0 ? changedFiles.map((file) => `- ${file.path}`) : ["- No Git working-tree changes detected."]),
     "",
     "## Verification status",
     "",
@@ -373,20 +374,6 @@ function requireFeature(list: FeatureList, id: string): FeatureEntry {
 function featureTitle(list: FeatureList, id: string | null): string | undefined {
   return id ? list.features.find((feature) => feature.id === id)?.title : undefined;
 }
-
-async function gitChangedFiles(root: string): Promise<string[]> {
-  try {
-    const { stdout } = await execFileAsync("git", ["status", "--short"], {
-      cwd: root,
-      timeout: 3000,
-      windowsHide: true
-    });
-    return stdout.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3).trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 
 function emptyFeatureList(): FeatureList {
   return { schemaVersion: "soturail.feature-list.v1", active: null, features: [] };

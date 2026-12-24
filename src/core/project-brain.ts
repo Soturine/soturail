@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
+import { appendJsonlAll, appendNewRecords, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import type { HarnessFailureRecord } from "./harness-rail.js";
 import type { MemoryRailRecord } from "./memory-rail.js";
 import { getAgentCapability, listAgentCapabilities } from "./agent-runtime.js";
@@ -297,9 +297,9 @@ export async function scanBrain(root = process.cwd()): Promise<{ profile: BrainP
   const commands = await detectCliCommands(root);
   const rails = await detectRails(root);
   const claims = await scanClaims(root, now);
-  const added = await appendRecordsIfNew(paths.brainClaimsFile, claims);
+  const added = await appendNewRecords(paths.brainClaimsFile, claims);
   const failures = await readJsonl<HarnessFailureRecord>(paths.harnessFailuresFile);
-  await appendRecordsIfNew(paths.brainBugsFile, failures.map((failure): BrainBugRecord => ({
+  await appendNewRecords(paths.brainBugsFile, failures.map((failure): BrainBugRecord => ({
     schemaVersion: "soturail.brain.bug.v1",
     id: makeRailId("bug", `${failure.id}:${failure.whatFailed}`),
     bug: failure.whatFailed,
@@ -466,7 +466,7 @@ export async function staleBrain(root = process.cwd(), options: BrainStaleOption
     }
   }
   const newEvents = events.filter((event) => !existingEvents.some((existing) => existing.id === event.id));
-  for (const event of newEvents) await appendJsonl(paths.brainStaleEventsFile, event);
+  await appendJsonlAll(paths.brainStaleEventsFile, newEvents);
   const freshness: BrainFreshnessView = {
     schemaVersion: "soturail.brain.freshness.v1",
     updatedAt: new Date().toISOString(),
@@ -704,7 +704,7 @@ export async function rulesFromBrain(root = process.cwd()): Promise<{ rules: Bra
       createdAt: now
     });
   }
-  await appendRecordsIfNew(paths.brainRulesFile, rules);
+  await appendNewRecords(paths.brainRulesFile, rules);
   await fs.mkdir(paths.rulesDir, { recursive: true });
   const markdownPath = path.join(paths.rulesDir, "from-brain.md");
   const jsonPath = path.join(paths.rulesDir, "from-brain.json");
@@ -1450,18 +1450,6 @@ async function currentCommit(root: string): Promise<string> {
   } catch {
     return "unknown";
   }
-}
-
-async function appendRecordsIfNew<T extends { id: string }>(filePath: string, records: T[]): Promise<number> {
-  const existing = new Set((await readJsonl<T>(filePath)).map((record) => record.id));
-  let added = 0;
-  for (const record of records) {
-    if (existing.has(record.id)) continue;
-    await appendJsonl(filePath, record);
-    existing.add(record.id);
-    added += 1;
-  }
-  return added;
 }
 
 async function ensureProfile(root: string): Promise<void> {

@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    globalSetup: "tests/helpers/temporary-root.ts",
     restoreMocks: true,
     testTimeout: slowPlatform ? 60_000 : 15_000,
     hookTimeout: slowPlatform ? 60_000 : 30_000

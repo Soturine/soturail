@@ -16,7 +16,7 @@ Risk and evidence are separate. A low-risk change can still lack proof; a high-r
 
 | Code | Trigger |
 |---|---|
-| `contract_modified` | intent, criteria, checks, risk, policy, scope, sources or lineage edited after creation (foundation digest mismatch) |
+| `contract_modified` | intent, criteria, checks, risk, policy, scope, sources, baseline commit or lineage edited after creation (foundation digest mismatch) |
 | `contract_source_changed` | a declared `--source` requirement file changed or disappeared |
 | `contract_scope_exceeded` | files changed since `baselineHead` outside the declared `--scope` prefixes |
 | `contract_scope_unverifiable` | scope declared but no baseline commit to diff against |
@@ -51,7 +51,9 @@ Generated content is not reviewed. Review is not deterministic verification. Pas
 
 ## Evidence policy
 
-Evidence is classified as verified, unverified, blocked, inferred, or stale. A workspace edit invalidates prior workspace-bound evidence. Evidence Receipts are a v1.6 target: each receipt will link the contract, Execution Envelope, exact checks, verdict, observed outcome, and provenance.
+Evidence is classified as verified, unverified, blocked, inferred, or stale. A workspace edit invalidates prior workspace-bound evidence. A run that passes while the workspace changes proves neither state and must be repeated.
+
+**Readiness receipts.** `contract verify --receipt` keeps the verdict, the contract revision, the workspace and the SHA-256 of every raw log it relied on. `contract receipts` re-checks each one: `current`, `stale` (workspace, revision or log availability changed), `altered` (receipt or log edited) or `unreadable`. A receipt is something to cite, never an input to readiness. Its checksum catches edits; anyone who can write `.soturail/` can recompute it. Observed outcomes are not recorded yet.
 
 ## Handoffs
 

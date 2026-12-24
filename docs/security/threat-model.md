@@ -12,7 +12,9 @@ SotuRail is a guardrail, provenance, and readiness layer. It is not a sandbox, e
 | Providers | malicious/stale output, timeout, schema drift, credential exposure | attributed results, health/fallback contract, fail closed for authority, no mandatory provider | provider infrastructure and credentials require their own controls |
 | Capability drift | CLI/MCP/docs disagree about exposure or maturity | canonical registry, registry digest, epochs, architecture drift checks | metadata is not operating-system enforcement |
 | Side effects | approval replay or evaluated/executed payload mismatch | Dual Gate plus exact-digest Execution Envelope | executor must actually invoke verification before acting |
-| Supply chain | vulnerable dependencies or unverifiable package | full npm audit, CodeQL, SBOM, checksums, manifest, GitHub provenance/SBOM attestations | registry/GitHub account security remains external |
+| Supply chain | vulnerable dependencies or unverifiable package | full npm audit, CodeQL, SBOM, checksums, manifest, GitHub provenance/SBOM attestations | registry/GitHub account security remains external; the SBOM covers the build lockfile, while npm resolves the declared ranges again when a consumer installs |
+| Unknown state | a failed Git call, audit or file read is taken for "no changes" or "no findings" | unknown is a separate result and never satisfies a gate | a tool that answers wrongly without failing is not detected |
+| Third-party package text | instructions hidden in a dependency's README or types | `deps docs` lists and hashes the files and labels them untrusted; it runs and fetches nothing | the agent still has to treat the text as data |
 
 ## Authority and readiness
 
@@ -23,7 +25,8 @@ Authority and readiness are independent. A permitted action with insufficient en
 | Threat | Control |
 |---|---|
 | agent self-attests human approval, review or a manual criterion | caller flags are assertions only; receipts come from an interactive terminal with typed confirmation, bind contract revision + foundation digest + current fingerprint, and have no MCP surface |
-| contract edited to move the goalposts | foundation digest mismatch requires a recorded revision with lineage |
+| contract edited to move the goalposts, or its baseline moved to hide changes | foundation digest (including the baseline commit) mismatch requires a recorded revision with lineage |
+| readiness receipt edited or reused later | receipt and raw log digests are re-checked; a receipt is never an input to readiness. An actor who can write `.soturail/` can forge both |
 | agent claims it verified something it did not run | readiness counts only recorded runs of the required command at the current fingerprint; asserted checks become `check_asserted_without_evidence` blockers |
 | model/provider output self-promoting to `verified`/`current`/`approved`/`ready` | candidate schemas reject protected states (`SelfPromotionError`), also when a stored candidate file is edited |
 | malicious or unreviewed skill | skills are guidance, not authority; shared safety scan (`scanSkillText`) for portable and v1.5 skills; export refuses secret-like content |

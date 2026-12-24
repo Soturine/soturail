@@ -14,6 +14,34 @@ export interface PathAccessOptions extends ResolvePathOptions {
   allowVcsInternals?: boolean;
 }
 
+const RESERVED_WINDOWS_NAME = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
+
+/**
+ * Validate an identifier that becomes a file or directory name inside a SotuRail store.
+ * Unicode names are allowed; anything that could change directory, address an alternate
+ * data stream or name a device is refused on every platform.
+ */
+export function assertArtifactId(id: string, label = "artifact id"): string {
+  if (!id || id.length > 200 || /[\\/:*?"<>|\x00-\x1f]/.test(id) || /^\.+$/.test(id) || /[. ]$/.test(id) || RESERVED_WINDOWS_NAME.test(id)) {
+    throw new Error(`Invalid ${label}: expected a plain identifier without path separators or reserved characters.`);
+  }
+  return id;
+}
+
+export interface ProjectFile {
+  absolute: string;
+  /** Project-relative POSIX path. */
+  relative: string;
+  content: Buffer;
+}
+
+/** Read a caller-named project file: inside the project, not a raw log, secret file or Git internal. */
+export async function readProjectFile(input: string, root = process.cwd()): Promise<ProjectFile> {
+  const guard = new WorkspaceGuard(root);
+  const absolute = await guard.assertAllowedRead(input);
+  return { absolute, relative: await guard.projectRelative(absolute), content: await fs.readFile(absolute) };
+}
+
 export class WorkspaceGuard {
   readonly projectRoot: string;
   readonly workspaceRoot: string;
@@ -33,20 +61,21 @@ export class WorkspaceGuard {
     return this.resolveInside(this.workspaceRoot, input, options);
   }
 
-  async realpathAndVerify(inputPath: string, boundary = this.projectRoot, mustExist = true): Promise<string> {
+  async realpathAndVerify(inputPath: string, boundary = this.projectRoot, mustExist = true, label = path.basename(inputPath)): Promise<string> {
     const resolved = path.resolve(inputPath);
     const canonicalBoundary = await this.canonicalBoundary(boundary);
     if (!isInside(boundary, resolved) && !isInside(canonicalBoundary, resolved)) {
-      throw new Error(`Path escapes allowed boundary: ${resolved}`);
+      throw new Error(`Path escapes allowed boundary: ${label}`);
     }
-    const canonicalTarget = await canonicalizeTarget(resolved, mustExist);
-    this.assertInside(canonicalBoundary, canonicalTarget);
+    const canonicalTarget = await canonicalizeTarget(resolved, mustExist, label);
+    this.assertInside(canonicalBoundary, canonicalTarget, label);
     return canonicalTarget;
   }
 
-  assertInside(boundary: string, target: string): void {
+  // Errors reach MCP clients: name the path as the caller wrote it, not where it resolves.
+  assertInside(boundary: string, target: string, label = path.basename(target)): void {
     if (!isInside(boundary, target)) {
-      throw new Error(`Path escapes allowed boundary: ${target}`);
+      throw new Error(`Path escapes allowed boundary: ${label}`);
     }
   }
 
@@ -95,14 +124,15 @@ export class WorkspaceGuard {
     const relative = normalizeForComparison(path.relative(comparisonRoot, resolved));
     const segments = relative.split("/").filter(Boolean);
     const basename = (segments.at(-1) ?? "").toLowerCase();
-    if (segments[0]?.toLowerCase() === ".git") return "vcs-internal";
+    if (segments.some((segment) => segment.toLowerCase() === ".git")) return "vcs-internal";
     if (segments[0]?.toLowerCase() === ".soturail" && segments[1]?.toLowerCase() === "raw") return "raw-log";
     if (segments[0]?.toLowerCase() === ".soturail") return "soturail-state";
     if (
       basename === ".env"
       || basename.startsWith(".env.")
-      || /\.(?:pem|key|p12|pfx)$/i.test(basename)
-      || /^(?:id_rsa|id_ed25519|credentials|secrets?)(?:\.|$)/i.test(basename)
+      || /^\.(?:npmrc|netrc|pypirc|pgpass|git-credentials)$/i.test(basename)
+      || /\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(basename)
+      || /^(?:id_(?:rsa|dsa|ecdsa|ed25519)|credentials|secrets?)(?:\.|$)/i.test(basename)
     ) return "secret";
     return "normal";
   }
@@ -111,7 +141,7 @@ export class WorkspaceGuard {
     if (!input || input.includes("\0")) throw new Error("Path must be a non-empty string without NUL bytes.");
     if (path.isAbsolute(input) && options.allowAbsolute === false) throw new Error(`Absolute paths are not allowed: ${input}`);
     const candidate = path.isAbsolute(input) ? path.resolve(input) : path.resolve(boundary, input);
-    return this.realpathAndVerify(candidate, boundary, options.mustExist !== false);
+    return this.realpathAndVerify(candidate, boundary, options.mustExist !== false, input);
   }
 
   private async canonicalBoundary(boundary: string): Promise<string> {
@@ -135,14 +165,14 @@ export class WorkspaceGuard {
   }
 }
 
-async function canonicalizeTarget(target: string, mustExist: boolean): Promise<string> {
+async function canonicalizeTarget(target: string, mustExist: boolean, label = path.basename(target)): Promise<string> {
   try {
     return path.normalize(await fs.realpath(target));
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (mustExist && code === "ENOENT") {
       // Keep the errno code for callers; replace Node's "ENOENT: ... realpath '<path>'" wording.
-      throw Object.assign(new Error(`Path not found: ${target}`), { code });
+      throw Object.assign(new Error(`Path not found: ${label}`), { code });
     }
     if (mustExist || code !== "ENOENT") throw error;
   }
@@ -156,7 +186,7 @@ async function canonicalizeTarget(target: string, mustExist: boolean): Promise<s
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       const parent = path.dirname(cursor);
-      if (samePath(parent, cursor)) throw new Error(`Unable to resolve an existing parent for: ${target}`);
+      if (samePath(parent, cursor)) throw new Error(`Unable to resolve an existing parent for: ${label}`);
       missing.push(path.basename(cursor));
       cursor = parent;
     }

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CAPABILITY_REGISTRY, capabilityRegistryDigest, createCapabilityEpoch } from "../src/core/capability-registry.js";
 import { createChangeContract, evaluateDualGate, evaluateReadiness } from "../src/core/change-contract.js";
 import { createSharedContextArtifact } from "../src/core/context-artifact.js";
-import { createExecutionEnvelope, verifyExecutionEnvelope } from "../src/core/execution-envelope.js";
+import { createExecutionEnvelope, digestPayload, verifyExecutionEnvelope } from "../src/core/execution-envelope.js";
 import { AgtAcsGovernanceProvider, NativeMinimalGovernanceProvider } from "../src/core/governance.js";
 import { createRunWorkspace } from "../src/core/run-workspace.js";
 import { createWorkspaceFingerprint } from "../src/core/workspace-fingerprint.js";
@@ -34,7 +34,7 @@ describe("capability and governance foundations", () => {
     await expect(provider.evaluate("test", { ...base, capability: "unknown", approval: "not-required" })).resolves.toMatchObject({ verdict: "deny" });
     await expect(provider.evaluate("test", { ...base, capability: "command.run", approval: "missing" })).resolves.toMatchObject({ verdict: "deny" });
     await expect(provider.evaluate("test", { ...base, capability: "command.run", approval: "approved" })).resolves.toMatchObject({ verdict: "allow" });
-    await expect(new AgtAcsGovernanceProvider().evaluate("test", { ...base, capability: "project.read", approval: "not-required" })).resolves.toMatchObject({ verdict: "unavailable" });
+    await expect(new AgtAcsGovernanceProvider().evaluate("test")).resolves.toMatchObject({ verdict: "unavailable" });
   });
 });
 
@@ -65,12 +65,18 @@ describe("contracts, dual gate and execution envelope", () => {
     const root = await temporaryGitProject();
     const workspace = await createWorkspaceFingerprint(root);
     const contract = await createChangeContract({ id: "chg-2", title: "Exact action", intent: "Bind evaluation to execution", risk: "high", decisions: [], acceptanceCriteria: ["digest match"], requiredChecks: [], evidencePolicy: { runtimeEvidenceRequired: false, independentReviewRequired: false, humanApprovalRequired: false } }, root);
-    const governance = await new NativeMinimalGovernanceProvider().evaluate("execute", { actor: { id: "codex", type: "agent" }, capability: "project.read", workspaceFingerprint: workspace.fingerprint, approval: "not-required", payloadDigest: sha256("placeholder") });
+    const governance = await new NativeMinimalGovernanceProvider().evaluate("execute", { actor: { id: "codex", type: "agent" }, capability: "project.read", workspaceFingerprint: workspace.fingerprint, approval: "not-required", payloadDigest: digestPayload({ file: "README.md", mode: "read" }) });
     const payload = { file: "README.md", mode: "read" };
     const envelope = createExecutionEnvelope({ runId: "run-1", phase: "implement", actor: { id: "codex", type: "agent" }, capability: "project.read", payload, workspaceFingerprint: workspace.fingerprint, contract, governance });
 
-    expect(verifyExecutionEnvelope(envelope, payload)).toMatchObject({ valid: true, status: "ATTESTED" });
-    expect(verifyExecutionEnvelope(envelope, { ...payload, file: ".env" })).toMatchObject({ valid: false, status: "NOT_ATTESTED" });
+    const current = { workspaceFingerprint: workspace.fingerprint, contract };
+    expect(verifyExecutionEnvelope(envelope, payload, current)).toMatchObject({ valid: true, status: "ATTESTED" });
+    expect(verifyExecutionEnvelope(envelope, { ...payload, file: ".env" }, current)).toMatchObject({ valid: false, status: "NOT_ATTESTED" });
+    // The same payload is not attested in another workspace, under an edited contract or another registry.
+    expect(verifyExecutionEnvelope(envelope, payload, { ...current, workspaceFingerprint: "moved" })).toMatchObject({ valid: false, reason: expect.stringContaining("workspace changed") });
+    expect(verifyExecutionEnvelope(envelope, payload, { ...current, contract: { ...contract, requiredChecks: ["other"] } })).toMatchObject({ valid: false, reason: expect.stringContaining("contract") });
+    expect(verifyExecutionEnvelope({ ...envelope, capabilityEpoch: "epoch-implement-old" }, payload, current)).toMatchObject({ valid: false, reason: expect.stringContaining("registry") });
+    expect(() => createExecutionEnvelope({ runId: "run-1", phase: "implement", actor: { id: "codex", type: "agent" }, capability: "project.read", payload: { file: "other" }, workspaceFingerprint: workspace.fingerprint, contract, governance })).toThrow(/different payload/);
   });
 });
 

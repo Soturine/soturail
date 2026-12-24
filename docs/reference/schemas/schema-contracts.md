@@ -78,6 +78,13 @@ Shipped in v1.6.0. Discovery is exposed through MCP `soturail.capabilities` / `s
 - `soturail.capability.v2` (`src/core/capability-descriptor.ts`): a projection over the unchanged v1 Capability Registry plus additive v2-only capabilities. Adds `semanticKey`, `maturity` (`stable|experimental|planned|deprecated`), `availability` (`available|degraded|unavailable`), Skill/MCP/CLI/artifact surfaces, trust requirements (`provenanceRequired`, `freshnessRequired`, `evidenceRequired`, `producesObservedFacts`, `agentResultState`), provider class/candidates/fallback and locale-independent localization metadata. The English summary of a v1 capability is its v1 `description`; translations are display-only. Planned capabilities (`dependency.docs`, `structural.impact`, `semantic.candidate.record`) are declared `unavailable`.
 - `soturail.semantic.candidate.v1` (`src/core/semantic-candidate.ts`): Semantic Worker output of kind `claim`, `impact`, `decision`, `question` or `interpretation`. Producers may only assign `candidate`, `inferred`, `assumed`, `unknown` or `unverified`; `verified`, `current`, `approved` and `ready` are rejected with `SelfPromotionError`. Original text (`statementOriginal`, `questionOriginal`, `summaryOriginal`) is stored exactly, without Unicode normalization; translations are `derived: true` views. Confidence is model metadata (`basis: model-self-report|heuristic|provider`), never proof. Rationale is a bounded summary; chain-of-thought is not stored.
 
+Unreleased, additive:
+
+- `soturail.readiness-receipt.v1` (`src/core/readiness-receipt.ts`): contract id, revision and foundation digest, workspace fingerprint, verdict, reason codes, and per run the raw id, exit code and raw log SHA-256. The checksum detects edits; it is not a signature.
+- `soturail.dependency-docs.v1` (`src/core/dependency-docs.ts`): `version.state` is `matched|mismatch|unlocked|not-installed|unknown`; documents carry their SHA-256; `trust` is always `untrusted-third-party`.
+- `soturail.run.v1` records may carry `workspace_changed_during_run`.
+- `soturail.release-artifacts.v1` manifests carry `workingTree` (`clean|dirty|unknown`).
+
 The v1 registry digest is pinned by `tests/v160-contracts.test.ts` so capability epochs stay comparable.
 
 ### Language neutrality and provenance (v1.6)

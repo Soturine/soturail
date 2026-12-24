@@ -17,7 +17,7 @@ Smallest sufficient change, proven by evidence.
 2. **Contract.** For material changes (several modules, security, data, public contracts, or work others will review) create a change contract (`contract.create`) with scope, risk, acceptance criteria and the checks that will prove it. A small, low-risk fix skips the contract and the impact candidate: implement, run the checks through `soturail run`, report.
 3. **Context.** Choose files from task meaning; use `context.select` only as a lexical hint. Read through `project.read`. Prefer the existing pattern and code already in the repository over new abstractions.
 4. **Impact.** List affected files, symbols and tests as an `impact` candidate. `structural.impact` is currently unavailable — build the candidate from `repo.index` and reads, and mark it `inferred`.
-5. **Dependencies.** When behavior depends on a library version, use version-matched upstream docs. `dependency.docs` is unavailable: cite the source and version you used.
+5. **Dependencies.** When behavior depends on a library version, use version-matched upstream docs. For npm packages `dependency.docs` (`soturail deps docs <package>`) reports the version in use and the documents it ships; otherwise cite the source and version you used.
 6. **Implement** the change. Keep paths, identifiers and commands exact; match the surrounding code style.
 7. **Verify** with `command.run` (typecheck, focused tests, linters the project uses), then `evidence.collect` and `contract.verify`.
 

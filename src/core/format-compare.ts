@@ -1,5 +1,4 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readProjectFile } from "./workspace-guard.js";
 import { estimateTokens, tokenEstimateNote } from "./token-estimator.js";
 
 export interface FormatCompareReport {
@@ -14,8 +13,7 @@ export interface FormatCompareReport {
 }
 
 export async function compareFormats(file: string, root = process.cwd()): Promise<FormatCompareReport> {
-  const absolute = path.resolve(root, file);
-  const raw = await fs.readFile(absolute, "utf8");
+  const raw = (await readProjectFile(file, root)).content.toString("utf8");
   const json = tryParseJson(raw);
   const lineCount = raw.split(/\r?\n/).length;
   const repeatedKeys = [...raw.matchAll(/"([^"]+)"\s*:/g)].map((match) => match[1] ?? "");

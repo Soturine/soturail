@@ -1,8 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { listMcpResources, readMcpResource } from "./mcp-resources.js";
 import { callMcpTool, listMcpTools } from "./mcp-tools.js";
+import { bundledSkillsDir } from "./skill-model.js";
 
 export const MCP_PROTOCOL_VERSION = "2026-07-28";
 
@@ -49,11 +51,24 @@ export async function mcpDoctor(version: string): Promise<string> {
   ].join("\n") + "\n";
 }
 
+/**
+ * Hosts with the MCP Skills extension (SEP-2640) discover the bundled Skills natively. Only bundled
+ * ones: project skills are not vetted and stay behind the `soturail.skills.list` tool. The SDK calls
+ * its extension wiring experimental, so a failure there must not take the tools down with it.
+ */
+async function newServer(version: string): Promise<McpServer> {
+  const info = { name: "soturail", version, description: "Verified local-first engineering control plane" };
+  const options = { instructions: "Prefer resources and progressive reads. Raw logs are always redacted over MCP. No arbitrary shell capability is exposed." };
+  try {
+    return new McpServer(info, { ...options, extensions: [await loadSkills(bundledSkillsDir())] });
+  } catch (error) {
+    process.stderr.write(`SotuRail MCP: Skills extension unavailable, serving tools only (${error instanceof Error ? error.message : String(error)})\n`);
+    return new McpServer(info, options);
+  }
+}
+
 export async function createMcpServer(root = process.cwd(), version = "0.0.0"): Promise<McpServer> {
-  const server = new McpServer(
-    { name: "soturail", version, description: "Verified local-first engineering control plane" },
-    { instructions: "Prefer resources and progressive reads. Raw logs are always redacted over MCP. No arbitrary shell capability is exposed." }
-  );
+  const server = await newServer(version);
 
   for (const info of await listMcpResources()) {
     server.registerResource(

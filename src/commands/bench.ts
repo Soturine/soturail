@@ -428,9 +428,7 @@ async function dedupeResult(root: string, mode: "exact" | "similar"): Promise<Be
     preserveErrorBlocks: true,
     similarMode: mode === "similar" ? "conservative" : "off"
   });
-  for (const block of seed.newBlocks) {
-    await store.appendBlock({ kind: "block", ...block });
-  }
+  await store.appendBlocks(seed.newBlocks.map((block) => ({ kind: "block" as const, ...block })));
   const reduced = await applyBlockDedupe(raw, store, {
     rawId: `bench-${mode}`,
     blockMinLines: 8,

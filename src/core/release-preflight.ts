@@ -43,7 +43,8 @@ interface ProcessResult {
 }
 
 interface AuditSummary {
-  total: number;
+  /** Null when npm did not report a total. */
+  total: number | null;
   names: string[];
 }
 
@@ -54,6 +55,8 @@ export interface PackedPackageVerification {
   npxVersion: string | null;
   helpExitCode?: number | null;
   details: string;
+  /** What `npm pack` put in the tarball; absent when packing itself failed. */
+  packed?: { filename: string; files: string[] };
 }
 
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -104,26 +107,26 @@ export async function runReleasePreflight(
   );
 
   if (runPack) {
-    const pack = await runProcess("npm", ["pack", "--dry-run"], resolvedRoot, true);
-    const combined = `${pack.stdout}\n${pack.stderr}`;
+    // One pack answers all three gates; each extra one rebuilds the package through prepack.
+    const packageVerification: PackedPackageVerification = packageName && version
+      ? await verifyPackedPackage(resolvedRoot, packageName, version)
+      : { ok: false, tarballPath: null, cliVersion: null, npxVersion: null, details: "missing package name or version" };
+    const packed = packageVerification.packed;
     const expectedTarball = packageName && version ? `${packageName}-${version}.tgz` : null;
     addGate(
       gates,
       "npm_pack_metadata",
       "npm pack metadata",
-      Boolean(pack.code === 0 && expectedTarball && combined.includes(expectedTarball)),
+      Boolean(expectedTarball && packed?.filename === expectedTarball),
       expectedTarball ? `expected ${expectedTarball}` : "missing package name or version"
     );
     addGate(
       gates,
       "npm_pack_no_raw_logs",
       "npm pack excludes raw logs",
-      !combined.includes(".soturail/raw") && !combined.includes("benchmarks/results/latest.json") && !combined.includes("dist/release/") && !combined.includes("release-artifacts/"),
+      Boolean(packed?.files.length) && !packed?.files.some((file) => [".soturail/raw", "benchmarks/results/latest.json", "dist/release/", "release-artifacts/"].some((part) => file.includes(part))),
       "pack output must not include raw logs, generated benchmark JSON, or nested release artifacts"
     );
-    const packageVerification = packageName && version
-      ? await verifyPackedPackage(resolvedRoot, packageName, version)
-      : { ok: false, tarballPath: null, cliVersion: null, npxVersion: null, details: "missing package name or version" };
     addGate(
       gates,
       "packed_package_cli_version",
@@ -370,29 +373,20 @@ export async function runReleasePreflight(
   if (runAudit) {
     const runtime = await runProcess("npm", ["audit", "--omit=dev", "--json"], resolvedRoot, true);
     runtimeAudit = parseAudit(runtime.stdout);
-    addGate(
-      gates,
-      "runtime_audit",
-      "runtime npm audit",
-      runtime.code === 0 && runtimeAudit.total === 0,
-      runtimeAudit.total === 0 ? "0 runtime vulnerabilities" : `${runtimeAudit.total} runtime findings: ${runtimeAudit.names.join(", ")}`
-    );
-
     const full = await runProcess("npm", ["audit", "--json"], resolvedRoot, true);
     fullAudit = parseAudit(full.stdout);
+    addGate(gates, "runtime_audit", "runtime npm audit", auditGates(runtimeAudit, fullAudit).runtimeOk, auditGates(runtimeAudit, fullAudit).runtimeDetails);
   } else {
     addGate(gates, "runtime_audit", "runtime npm audit", true, "skipped by test options", false);
   }
 
-  const fullAuditDevOnly = fullAudit.total === 0 || (runtimeAudit.total === 0 && fullAudit.total >= runtimeAudit.total);
+  const { fullOk: fullAuditDevOnly, fullDetails } = auditGates(runtimeAudit, fullAudit);
   addGate(
     gates,
     "full_audit_explained",
     "full npm audit explanation",
     fullAuditDevOnly,
-    fullAudit.total === 0
-      ? "0 full audit findings"
-      : `${fullAudit.total} full audit findings treated as dev-only: ${fullAudit.names.join(", ")}`
+    fullDetails
   );
 
   return {
@@ -410,6 +404,8 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
   let packRoot: string | null = null;
   let tarballPath: string | null = null;
   let installRoot: string | null = null;
+  let packed: PackedPackageVerification["packed"];
+  const fail = (tarball: string | null, details: string): PackedPackageVerification => ({ ...failPackageVerification(tarball, details), ...(packed ? { packed } : {}) });
   try {
     packRoot = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-pack-tarball-"));
     const pack = await runProcess("npm", ["pack", "--json", "--pack-destination", packRoot], resolvedRoot, true);
@@ -435,6 +431,7 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
       .map((file) => file.path)
       .filter((value): value is string => typeof value === "string")
       .map(normalizePackedPath));
+    packed = { filename, files: [...files] };
     const requiredFiles = ["package.json", "dist/cli.js", "dist/core/version.js", "README.md", "LICENSE"];
     const forbidden = [...files].filter((file) =>
       file.startsWith(".soturail/raw")
@@ -443,7 +440,7 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
       || /temp-pack-test|soturail-clean-smoke|soturail-test-/.test(file)
     );
     if (forbidden.length > 0) {
-      return failPackageVerification(tarballPath, [
+      return fail(tarballPath, [
         "tarball file check failed",
         `expected_version=${version}`,
         `tarball_path=${tarballPath}`,
@@ -459,7 +456,7 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
     // the local cache keeps this verification off the network where possible.
     const install = await runProcess("npm", ["install", tarballPath, "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], installRoot, true);
     if (install.code !== 0) {
-      return failPackageVerification(tarballPath, diagnosticDetails({
+      return fail(tarballPath, diagnosticDetails({
         phase: "install",
         expectedVersion: version,
         result: install,
@@ -478,7 +475,7 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
       || /temp-pack-test|soturail-clean-smoke|soturail-test-/.test(file)
     );
     if (missingInstalled.length > 0 || forbiddenInstalled.length > 0) {
-      return failPackageVerification(tarballPath, [
+      return fail(tarballPath, [
         "installed tarball file check failed",
         `expected_version=${version}`,
         `tarball_path=${tarballPath}`,
@@ -496,6 +493,7 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
     const ok = cli.code === 0 && help.code === 0 && cliVersion === version;
     return {
       ok,
+      packed,
       tarballPath,
       cliVersion,
       npxVersion: null,
@@ -513,7 +511,7 @@ export async function verifyPackedPackage(root: string, packageName: string, ver
           })
     };
   } catch (error) {
-    return failPackageVerification(tarballPath, error instanceof Error ? error.message : String(error));
+    return fail(tarballPath, error instanceof Error ? error.message : String(error));
   } finally {
     if (installRoot) await fs.rm(installRoot, { recursive: true, force: true }).catch(() => undefined);
     if (packRoot) await fs.rm(packRoot, { recursive: true, force: true }).catch(() => undefined);
@@ -685,16 +683,28 @@ async function docsScopeContamination(root: string): Promise<string[]> {
   return findings;
 }
 
-function parseAudit(text: string): AuditSummary {
+/** Read `npm audit --json`. A registry error is also valid JSON, so a missing total is unknown, never zero. */
+export function parseAudit(text: string): AuditSummary {
   try {
     const parsed = JSON.parse(text) as { metadata?: { vulnerabilities?: { total?: number } }; vulnerabilities?: Record<string, unknown> };
     return {
-      total: parsed.metadata?.vulnerabilities?.total ?? 0,
+      total: parsed.metadata?.vulnerabilities?.total ?? null,
       names: Object.keys(parsed.vulnerabilities ?? {})
     };
   } catch {
-    return { total: -1, names: [] };
+    return { total: null, names: [] };
   }
+}
+
+export function auditGates(runtime: AuditSummary, full: AuditSummary): { runtimeOk: boolean; runtimeDetails: string; fullOk: boolean; fullDetails: string } {
+  const unknown = "npm audit returned no result (registry or network error); vulnerabilities are unknown";
+  return {
+    runtimeOk: runtime.total === 0,
+    runtimeDetails: runtime.total === null ? unknown : runtime.total === 0 ? "0 runtime vulnerabilities" : `${runtime.total} runtime findings: ${runtime.names.join(", ")}`,
+    // Development-only findings are explained rather than blocking; an unknown result is not explained.
+    fullOk: full.total === 0 || (full.total !== null && runtime.total === 0),
+    fullDetails: full.total === null ? unknown : full.total === 0 ? "0 full audit findings" : `${full.total} full audit findings${runtime.total === 0 ? " treated as dev-only" : ""}: ${full.names.join(", ")}`
+  };
 }
 
 async function runProcess(command: string, args: string[], cwd: string, allowFailure = false): Promise<ProcessResult> {

@@ -19,6 +19,7 @@ import {
   payloadRecommendationsFor,
   renderAgentStatus
 } from "./agent-runtime.js";
+import { WorkspaceGuard } from "./workspace-guard.js";
 
 export interface AgentExportResult {
   written: string[];
@@ -69,10 +70,11 @@ export async function exportAgents(agentValue: string, rootOrOptions: string | A
   const paths = getWorkspacePaths(root);
   const written: string[] = [];
   for (const agent of selected) {
-    const targetDirs = exportTargetDirs(root, paths.agentExportsDir, agent, selected.length, options);
+    const targetDirs = await exportTargetDirs(root, paths.agentExportsDir, agent, selected.length, options);
+    const files = await buildAgentExportFiles(agent, root, options);
     for (const targetDir of targetDirs) {
       await fs.mkdir(targetDir, { recursive: true });
-      for (const file of await buildAgentExportFiles(agent, root, options)) {
+      for (const file of files) {
         const filePath = path.join(targetDir, file.relativePath);
         await fs.mkdir(path.dirname(filePath), { recursive: true });
         await fs.writeFile(filePath, file.content, "utf8");
@@ -104,7 +106,7 @@ export async function installAgent(agentValue: string, options: AgentInstallOpti
     const targets = installTargetsFor(agent, mode);
     lines.push("", `agent: ${agent}`, `display_name: ${profile.display_name}`, `mode: ${mode}`, `risk_level: ${profile.risk_level}`);
     for (const target of targets) {
-      const filePath = path.resolve(root, options.output ?? target.path);
+      const filePath = options.output ? await new WorkspaceGuard(root).assertAllowedWrite(options.output) : path.resolve(root, target.path);
       lines.push(...await writePlannedFile(filePath, target.content, root, { dryRun, backup }));
     }
     lines.push("References:");
@@ -609,9 +611,9 @@ function installReferencesFor(agent: AgentId): string[] {
   ];
 }
 
-function exportTargetDirs(root: string, legacyExportsDir: string, agent: AgentId, selectedCount: number, options: AgentExportOptions): string[] {
+async function exportTargetDirs(root: string, legacyExportsDir: string, agent: AgentId, selectedCount: number, options: AgentExportOptions): Promise<string[]> {
   if (options.out) {
-    const requested = path.resolve(root, options.out);
+    const requested = await new WorkspaceGuard(root).assertAllowedWrite(options.out);
     return [selectedCount === 1 ? requested : path.join(requested, agent)];
   }
   const workspaceAgentsDir = path.join(getWorkspacePaths(root).workspace, "agents", agent);

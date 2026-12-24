@@ -1,16 +1,88 @@
 import { promises as fs } from "node:fs";
+import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { ArtifactStore } from "../src/core/artifact-store.js";
 import { ArtifactRegistry } from "../src/core/artifact-registry.js";
+import { appendJsonlAll, appendNewRecords, loadConfig, readJsonl } from "../src/core/config.js";
+import { scanRepository } from "../src/core/file-scanner.js";
 import { WorkspaceGuard } from "../src/core/workspace-guard.js";
 import { createWorkspaceFingerprint } from "../src/core/workspace-fingerprint.js";
 
+const execFileAsync = promisify(execFile);
 const temporaryDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })));
+});
+
+describe("batched JSONL appends", () => {
+  it("adds only unknown ids and keeps every line valid", async () => {
+    const root = await temporaryProject();
+    const file = path.join(root, "records.jsonl");
+    expect(await appendNewRecords(file, [{ id: "a", n: 1 }, { id: "b", n: 2 }, { id: "a", n: 3 }])).toBe(2);
+    expect(await appendNewRecords(file, [{ id: "b", n: 4 }, { id: "c", n: 5 }])).toBe(1);
+    expect(await readJsonl(file)).toEqual([{ id: "a", n: 1 }, { id: "b", n: 2 }, { id: "c", n: 5 }]);
+  });
+
+  it("keeps concurrent batches whole", async () => {
+    const root = await temporaryProject();
+    const file = path.join(root, "records.jsonl");
+    const batch = (name: string) => Array.from({ length: 50 }, (_, index) => `${name}${index}`);
+    await Promise.all(["a", "b", "c"].map((name) => appendJsonlAll(file, batch(name))));
+    const lines = await readJsonl<string>(file);
+    expect(lines).toHaveLength(150);
+    for (const name of ["a", "b", "c"]) expect(lines.slice(lines.indexOf(`${name}0`)).slice(0, 50)).toEqual(batch(name));
+  });
+});
+
+describe("repository index", () => {
+  it("lists what Git lists: no nested worktrees, nested ignores or nested node_modules", async () => {
+    const root = await temporaryProject();
+    const write = async (file: string, text = "export const a = 1;\n") => {
+      await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await fs.writeFile(path.join(root, file), text);
+    };
+    await write(".gitignore", "/out/**\n");
+    await write("packages/app/.gitignore", "generated/\n");
+    await write("packages/app/build/ação.ts");
+    for (const file of ["packages/app/generated/x.ts", "packages/app/node_modules/dep/index.js", "out/deep/z.ts", "untracked.ts"]) await write(file);
+    const git = (...args: string[]) => execFileAsync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", ...args], { cwd: root, windowsHide: true });
+    await git("init", "-q");
+    await git("add", ".gitignore", "packages/app/.gitignore", "packages/app/build");
+    await git("commit", "-qm", "fixture");
+    await git("worktree", "add", "-q", ".tool/worktrees/copy", "-b", "copy");
+    expect((await scanRepository(root, await loadConfig(root))).files.map((file) => file.path)).toEqual([".gitignore", "inside.txt", "packages/app/.gitignore", "packages/app/build/ação.ts", "untracked.ts"]);
+  });
+
+  it("keeps the files of initialized submodules", async () => {
+    const root = await temporaryProject();
+    const library = path.join(root, "library");
+    const project = path.join(root, "project");
+    const git = (cwd: string, ...args: string[]) => execFileAsync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "protocol.file.allow=always", ...args], { cwd, windowsHide: true });
+    for (const dir of [library, project]) {
+      await fs.mkdir(dir);
+      await git(dir, "init", "-q");
+    }
+    await fs.writeFile(path.join(library, "core.ts"), "export const core = 1;\n");
+    await git(library, "add", ".");
+    await git(library, "commit", "-qm", "library");
+    await git(project, "submodule", "--quiet", "add", library, "libs/core");
+    const files = (await scanRepository(project, await loadConfig(project))).files.map((file) => file.path);
+    expect(files).toContain("libs/core/core.ts");
+  });
+
+  it("applies directory rules at every level outside Git", async () => {
+    const root = await temporaryProject();
+    for (const file of ["src/a.ts", "packages/app/target/x.ts", "packages/app/node_modules/dep/index.js"]) {
+      await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await fs.writeFile(path.join(root, file), "export const a = 1;\n");
+    }
+    await fs.writeFile(path.join(root, ".gitignore"), "target/\n");
+    expect((await scanRepository(root, await loadConfig(root))).files.map((file) => file.path)).toEqual([".gitignore", "inside.txt", "src/a.ts"]);
+  });
 });
 
 describe("WorkspaceGuard", () => {
@@ -29,7 +101,7 @@ describe("WorkspaceGuard", () => {
 
   it("reports a missing path plainly and keeps the ENOENT code", async () => {
     const guard = new WorkspaceGuard(await temporaryProject());
-    const error = await guard.resolveProjectPath("does/not/exist.txt").catch((caught: NodeJS.ErrnoException) => caught);
+    const error = await guard.resolveProjectPath("does/not/exist.txt").then(() => { throw new Error("expected a rejection"); }, (caught: NodeJS.ErrnoException) => caught);
     expect(error.message).toMatch(/^Path not found: .*exist\.txt$/);
     expect(error.message).not.toMatch(/realpath/);
     expect(error.code).toBe("ENOENT");

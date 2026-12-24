@@ -1,17 +1,15 @@
-import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import { ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
-import type { RawRunRecord } from "./raw-store.js";
+import { runBinding, type RawRunRecord } from "./raw-store.js";
 import { makeRailId, pathExists, redactProbableSecrets } from "./rail-utils.js";
 import { createWorkspaceFingerprint, type WorkspaceFingerprint } from "./workspace-fingerprint.js";
 import { createArtifactEnvelope } from "./artifact-envelope.js";
 import { listCandidates } from "./candidate-store.js";
 import { artifactStore } from "./artifact-store.js";
+import { gitChangedFiles } from "./git.js";
 import { SOTURAIL_VERSION } from "./version.js";
 
-const execFileAsync = promisify(execFile);
 export type EvidenceStatus = "verified" | "unverified" | "blocked" | "inferred" | "stale";
 
 export interface ProvenanceEvidence {
@@ -43,28 +41,34 @@ export async function collectEvidence(root = process.cwd()): Promise<{ dir: stri
   const changed = await gitChangedFiles(root);
   const knowledgeSources = await readKnowledgeSources(paths.knowledgeDir);
   const raw = await readJsonl<RawRunRecord>(paths.rawIndex);
-  const checks = raw.slice(-20).filter((record) => looksLikeCheck(record.command)).map((record) => ({
+  const checks = latestChecks(raw).map((record) => ({
     command: redactProbableSecrets(record.command),
     exitCode: record.exit_code,
-    status: record.exit_code === 0 ? "verified" as const : "blocked" as const,
+    status: checkStatus(record, workspace.fingerprint),
     rawId: record.raw_id
   }));
+  const verified = checks.some((check) => check.status === "verified");
+  const outdated = checks.filter((check) => check.status === "stale" || check.status === "unverified");
   const reportsGenerated = await listReports(paths.reportsDir, root);
   const blockers = checks.filter((check) => check.status === "blocked").map((check) => `${check.command} exited ${check.exitCode}`);
   const evidence: ProvenanceEvidence = {
     schemaVersion: "soturail.evidence.provenance.v1",
     id,
     createdAt: new Date().toISOString(),
-    status: blockers.length > 0 ? "blocked" : checks.length > 0 ? "verified" : "unverified",
+    status: blockers.length > 0 ? "blocked" : verified ? "verified" : "unverified",
     freshness: "current",
     workspace,
     filesRead: knowledgeSources.map((source) => ({ path: source, status: "inferred", source: "knowledge source-map" })),
-    filesChanged: changed.map((file) => ({ path: file, status: "verified", source: "git status --short" })),
+    filesChanged: (changed ?? []).map((file) => ({ path: file.path, status: "verified", source: file.deleted ? "git status (deleted)" : "git status" })),
     checks,
     reportsGenerated,
     blockers,
-    sourcePaths: [...new Set([...knowledgeSources, ...changed, ...reportsGenerated.map((report) => report.path)])],
-    warnings: checks.length === 0 ? ["No locally recorded verification checks were found; status remains unverified."] : [],
+    sourcePaths: [...new Set([...knowledgeSources, ...(changed ?? []).filter((file) => !file.deleted).map((file) => file.path), ...reportsGenerated.map((report) => report.path)])],
+    warnings: [
+      ...(checks.length === 0 ? ["No locally recorded verification checks were found; status remains unverified."] : []),
+      ...(outdated.length > 0 ? [`${outdated.length} recorded check(s) did not run against the current workspace and verify nothing: ${outdated.map((check) => check.command).join(", ")}`] : []),
+      ...(changed === null ? ["Git status is unavailable; changed files could not be listed."] : [])
+    ],
     nextCommands: ["soturail evidence verify", "soturail evidence report"]
   };
   const candidates = await summarizeCandidates(root);
@@ -146,15 +150,6 @@ function renderProvenance(evidence: ProvenanceEvidence): string {
   return [`# Provenance ${evidence.id}`, "", `- schemaVersion: ${evidence.schemaVersion}`, `- createdAt: ${evidence.createdAt}`, `- status: ${evidence.status}`, `- freshness: ${evidence.freshness}`, `- workspaceFingerprint: ${evidence.workspace?.fingerprint ?? "UNAVAILABLE"}`, "- collection: local artifacts and read-only git status only", "- commands executed by evidence verification: none", "", "## Source Paths", ...(evidence.sourcePaths.length ? evidence.sourcePaths.map((source) => `- \`${source}\``) : ["- none"]), ""].join("\n");
 }
 
-async function gitChangedFiles(root: string): Promise<string[]> {
-  try {
-    const { stdout } = await execFileAsync("git", ["status", "--short"], { cwd: root, timeout: 5000, windowsHide: true });
-    return stdout.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3).trim().replace(/\\/g, "/")).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 async function readKnowledgeSources(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   const sources = new Set<string>();
@@ -169,6 +164,26 @@ async function readKnowledgeSources(dir: string): Promise<string[]> {
 async function listReports(dir: string, root: string): Promise<Array<{ path: string; status: EvidenceStatus }>> {
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   return entries.filter((entry) => entry.isFile() && /\.(json|md|html)$/i.test(entry.name)).slice(-20).map((entry) => ({ path: relativeToRoot(root, path.join(dir, entry.name)).replace(/\\/g, "/"), status: "inferred" as const }));
+}
+
+/** Latest run of each check-like command among the most recent records. */
+function latestChecks(records: RawRunRecord[]): RawRunRecord[] {
+  const latest = new Map<string, RawRunRecord>();
+  for (const record of records.slice(-20)) {
+    if (!looksLikeCheck(record.command)) continue;
+    const key = record.command.trim().replace(/\s+/g, " ");
+    latest.delete(key);
+    latest.set(key, record);
+  }
+  return [...latest.values()];
+}
+
+/** A pass is evidence only for the workspace it ran against; a failure blocks until the command passes again. */
+function checkStatus(record: RawRunRecord, currentFingerprint: string): EvidenceStatus {
+  if (record.exit_code !== 0) return "blocked";
+  const binding = runBinding(record, currentFingerprint);
+  if (binding !== "current") return binding === "stale" ? "stale" : "unverified";
+  return "verified";
 }
 
 function looksLikeCheck(command: string): boolean {

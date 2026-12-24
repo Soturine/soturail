@@ -97,7 +97,18 @@ export async function createChangeContract(input: ChangeContractInput, root = pr
 
 /** Digest of what the contract promises; editing any of it requires a revision. */
 export function contractFoundationDigest(contract: ChangeContract): string {
+  // The scope diff starts at baselineHead, so moving it would hide out-of-scope changes.
+  return digestFoundation(contract, contract.baselineHead ? { baselineHead: contract.baselineHead } : {});
+}
+
+/** Contracts created before baselineHead was covered keep their original digest and stay valid. */
+export function matchesFoundationDigest(contract: ChangeContract): boolean {
+  return contract.foundationDigest === contractFoundationDigest(contract) || contract.foundationDigest === digestFoundation(contract, {});
+}
+
+function digestFoundation(contract: ChangeContract, extra: { baselineHead?: string }): string {
   const foundation = {
+    ...extra,
     id: contract.id,
     title: contract.title,
     intent: contract.intent,
@@ -170,7 +181,7 @@ export function changeContractDigest(contract: ChangeContract): string {
   return createHash("sha256").update(canonicalJson(contract)).digest("hex");
 }
 
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
   return JSON.stringify(value);

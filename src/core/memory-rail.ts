@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
 import { getCurrentGitCommit, hashFile } from "./git.js";
+import { readProjectFile } from "./workspace-guard.js";
 import { keywordScore, makeRailId, normalizeWords, pathExists, redactProbableSecrets, sha256Text, summarizeText } from "./rail-utils.js";
 
 export interface MemoryRailRecord {
@@ -52,9 +53,8 @@ export async function captureMemoryFromFile(
   root = process.cwd()
 ): Promise<MemoryRailRecord> {
   await ensureWorkspace(root);
-  const absolute = path.resolve(root, file);
-  const raw = await fs.readFile(absolute, "utf8");
-  const relative = path.normalize(path.relative(root, absolute)).replace(/\\/g, "/");
+  const { absolute, relative, content } = await readProjectFile(file, root);
+  const raw = content.toString("utf8");
   const text = `Captured from ${relative}: ${summarizeText(redactProbableSecrets(raw), 900)}`;
   const record = await rememberMemory(text, {
     tags: options.tags ?? ["capture"],

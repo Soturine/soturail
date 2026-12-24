@@ -63,6 +63,7 @@ SotuRail v1.6 documentation is organized by task and architecture. Start with th
 - [Agent And Harness Synthesis](ecosystem/agent-harness-synthesis-2026.md)
 - [External Projects Audit](ecosystem/external-projects-audit.md)
 - [Release Notes](releases/)
+- [Evolution Ledger (2026-12-24)](audits/2026-12-24-evolution-ledger.md)
 - [v1.5 Preimplementation Audit](audits/v1.5.0-preimplementation-audit.md)
 - [v1.6 Semantic Migration Baseline](audits/v1.6.0-semantic-migration-baseline.md)
 - [v1.7 Real-Agent Qualification Baseline](audits/v1.7.0-real-agent-qualification-baseline.md)
