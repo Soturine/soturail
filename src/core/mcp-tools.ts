@@ -7,7 +7,7 @@ import { checkRules } from "../commands/rules.js";
 import { runIndex } from "../commands/index.js";
 import { buildContextPack } from "./context-pack.js";
 import { MetricsStore } from "./metrics-store.js";
-import { redactText } from "./report-redaction.js";
+import { redactSource, redactText } from "./report-redaction.js";
 import { describeSkill, skillCatalogSummary } from "./skill-model.js";
 import { WorkspaceGuard } from "./workspace-guard.js";
 import { getCapabilityDefinition } from "./capability-registry.js";
@@ -83,7 +83,7 @@ export async function callMcpTool(name: string, args: Record<string, unknown> = 
       const parsed = FormatInput.parse(args);
       if (parsed.text === undefined && parsed.file === undefined) throw new Error("soturail.format requires text or file.");
       const text = parsed.text ?? await fs.readFile(await new WorkspaceGuard(root).assertAllowedRead(parsed.file ?? ""), "utf8");
-      return reduceAgentResponse(text, parsed.mode ?? "concise").output;
+      return reduceAgentResponse(redactSource(text).text, parsed.mode ?? "concise").output;
     }
     case "soturail.rules.check":
       EmptyInput.parse(args);

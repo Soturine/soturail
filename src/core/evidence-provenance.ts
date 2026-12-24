@@ -2,7 +2,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import { runBinding, type RawRunRecord } from "./raw-store.js";
-import { makeRailId, pathExists, redactProbableSecrets } from "./rail-utils.js";
+import { makeRailId, pathExists } from "./rail-utils.js";
+import { redactText } from "./report-redaction.js";
 import { createWorkspaceFingerprint, type WorkspaceFingerprint } from "./workspace-fingerprint.js";
 import { createArtifactEnvelope } from "./artifact-envelope.js";
 import { listCandidates } from "./candidate-store.js";
@@ -42,7 +43,7 @@ export async function collectEvidence(root = process.cwd()): Promise<{ dir: stri
   const knowledgeSources = await readKnowledgeSources(paths.knowledgeDir);
   const raw = await readJsonl<RawRunRecord>(paths.rawIndex);
   const checks = latestChecks(raw).map((record) => ({
-    command: redactProbableSecrets(record.command),
+    command: redactText(record.command).text,
     exitCode: record.exit_code,
     status: checkStatus(record, workspace.fingerprint),
     rawId: record.raw_id

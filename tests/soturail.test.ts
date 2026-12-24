@@ -12,7 +12,8 @@ import { reduceAgentResponse } from "../src/compressors/agent-response-reducer.j
 import { compressOutput } from "../src/compressors/index.js";
 import { compactJsonToonWithMetrics } from "../src/compressors/json-toon.js";
 import { compareEngines, runBenchmarks } from "../src/commands/bench.js";
-import { expandRawLog, redactProbableSecrets } from "../src/commands/expand.js";
+import { expandRawLog } from "../src/commands/expand.js";
+import { redactText } from "../src/core/report-redaction.js";
 import { ingestCommand } from "../src/commands/ingest.js";
 import { formatInitReport, runInit } from "../src/commands/init.js";
 import { formatProgressiveRead } from "../src/commands/read.js";
@@ -235,14 +236,14 @@ describe("expand", () => {
   });
 
   it("redacts probable secrets by default for CLI-facing expansion", () => {
-    const redacted = redactProbableSecrets([
+    const redacted = redactText([
       "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
       "OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz123456",
       "GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz123456"
-    ].join("\n"));
+    ].join("\n")).text;
 
-    expect(redacted).toContain("Bearer [SOTURAIL_REDACTED]");
-    expect(redacted).toContain("OPENAI_API_KEY=[SOTURAIL_REDACTED]");
+    expect(redacted).toContain("Authorization: [REDACTED]");
+    expect(redacted).toContain("OPENAI_API_KEY=[REDACTED]");
     expect(redacted).not.toContain("abcdefghijklmnopqrstuvwxyz123456");
   });
 });
