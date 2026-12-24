@@ -1,6 +1,6 @@
 # SotuRail Documentation
 
-SotuRail v1.6 documentation is organized by task and architecture. Start with the [Quickstart](getting-started/quickstart.md) and [Usage](getting-started/usage.md), then open only the sections relevant to the current work.
+Start with the [Quickstart](getting-started/quickstart.md) and [Usage](getting-started/usage.md), then open only the sections relevant to the current work.
 
 ## Getting Started
 
@@ -33,9 +33,6 @@ SotuRail v1.6 documentation is organized by task and architecture. Start with th
 - [v1.4 Commands](reference/commands/v1.4-commands.md)
 - [v1.5 Commands](reference/commands/v1.5-commands.md)
 - [v1.6 Commands](reference/commands/v1.6-commands.md)
-- [Migration to v1.6](getting-started/migration-v1.6.md)
-- [v1.7.1 Release Notes](releases/RELEASE_NOTES_v1.7.1.md)
-- [v1.6.0 Release Notes](releases/RELEASE_NOTES_v1.6.0.md)
 - [Schema Contracts](reference/schemas/schema-contracts.md)
 - [v1 Contract](reference/contracts/v1-contract.md)
 - [Architecture](architecture/)
@@ -44,7 +41,7 @@ SotuRail v1.6 documentation is organized by task and architecture. Start with th
 ## Verified Control Plane
 
 - [Verified Control Plane Architecture](architecture/verified-control-plane.md)
-- [Agent-Native Semantic Architecture — current v1.6](architecture/agent-native-semantic-architecture.md)
+- [Agent-Native Semantic Architecture](architecture/agent-native-semantic-architecture.md)
 - [Artifact Model And Lineage](architecture/artifact-model-and-lineage.md)
 - [Governance Model](architecture/governance-model.md)
 - [Context Architecture](architecture/context-architecture.md)
@@ -53,7 +50,9 @@ SotuRail v1.6 documentation is organized by task and architecture. Start with th
 - [Threat Model](security/threat-model.md)
 - [Implementation Tracker](roadmap/verified-control-plane-implementation-tracker.md)
 
-## Planning And Ecosystem
+## Planning, History And Ecosystem
+
+These pages and the implementation tracker are in the [repository](https://github.com/Soturine/soturail/tree/main/docs), not in the npm package. Audits, old roadmaps and release notes describe the project on their date; the current contracts are in the sections above.
 
 - [All Roadmap Docs](roadmap/)
 - [Roadmap Index](roadmap/future-rails-index.md)

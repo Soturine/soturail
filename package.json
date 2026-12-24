@@ -16,6 +16,10 @@
     "skills",
     "hooks",
     "docs",
+    "!docs/audits",
+    "!docs/ecosystem",
+    "!docs/releases",
+    "!docs/roadmap",
     "examples"
   ],
   "scripts": {
