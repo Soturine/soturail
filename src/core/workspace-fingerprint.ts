@@ -41,37 +41,31 @@ const MAX_HASHED_BYTES = 10 * 1024 * 1024;
 export async function createWorkspaceFingerprint(root = process.cwd(), options: FingerprintOptions = {}): Promise<WorkspaceFingerprint> {
   const resolvedRoot = path.resolve(root);
   const workTree = await gitWorkTree(root);
-  const [origin, branchName, headCommit, status] = await Promise.all([
-    runGit(root, ["config", "--get", "remote.origin.url"]),
-    runGit(root, ["branch", "--show-current"]),
-    runGit(root, ["rev-parse", "HEAD"]),
+  const [origin, status] = await Promise.all([
+    workTree ? runGit(root, ["config", "--get", "remote.origin.url"]) : null,
     workTree ? gitStatus(root, workTree) : null
   ]);
-  const text = (result: typeof origin, fallback: string) => result.ok ? result.stdout.trim() : fallback;
-  const head = text(headCommit, "UNAVAILABLE");
-  const branch = text(branchName, "DETACHED");
-  const headUnknown = !headCommit.ok && headCommit.failure === "unavailable";
   const relevantFiles = ["package.json", "package-lock.json", "native/soturail-native/Cargo.toml", ".soturail/config/config.json"];
   const relevantFilesDigest = await digestFiles(resolvedRoot, relevantFiles);
   const lockfileDigest = await digestFiles(resolvedRoot, ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock"]);
   const configurationDigest = await digestFiles(resolvedRoot, ["package.json", "tsconfig.json", ".soturail/config/config.json"]);
   // Without a Git work tree there is no status to read, so every file is hashed. A work tree
-  // whose status or HEAD cannot be read is not clean: it is unknown.
+  // whose status cannot be read is not clean: it is unknown.
   const maxFiles = options.maxScanFiles ?? DEFAULT_MAX_SCAN_FILES;
   // Own state is excluded, but `.soturail/config/config.json` stays bound through `configurationDigest`.
-  const dirtyEntries = status?.filter((entry) => !isRuntimeState(entry.path)) ?? null;
+  const dirtyEntries = status?.entries.filter((entry) => !isRuntimeState(entry.path)) ?? null;
   const content = !workTree
     ? await digestWorkspaceContent(resolvedRoot, maxFiles)
-    : dirtyEntries === null || headUnknown
+    : dirtyEntries === null
       ? null
       : await digestDirtyState(resolvedRoot, dirtyEntries, maxFiles);
   const freshnessBasis: WorkspaceFingerprint["freshnessBasis"] = content === null ? "unavailable" : workTree ? "git" : "content-scan";
   const dirtyDigest = content ?? `unavailable:${randomUUID()}`;
   const stable = {
-    repositoryIdentity: sanitizeRepositoryIdentity(text(origin, "UNKNOWN")),
+    repositoryIdentity: sanitizeRepositoryIdentity(origin?.ok ? origin.stdout.trim() : "UNKNOWN"),
     worktreeIdentity: normalizePath(workTree?.topLevel ?? resolvedRoot),
-    branch: branch || "DETACHED",
-    head,
+    branch: status?.branch ?? "DETACHED",
+    head: status?.head ?? "UNAVAILABLE",
     dirty: freshnessBasis === "git" ? (dirtyEntries ?? []).length > 0 : true,
     dirtyDigest,
     relevantFilesDigest,

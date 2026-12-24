@@ -32,6 +32,14 @@ export interface GitStatusEntry {
   deleted: boolean;
 }
 
+export interface GitStatus {
+  /** Current commit; null before the first commit. */
+  head: string | null;
+  /** Current branch; null when detached. */
+  branch: string | null;
+  entries: GitStatusEntry[];
+}
+
 export async function runGit(root: string, args: string[], timeoutMs = 5000): Promise<GitResult> {
   try {
     const { stdout } = await execFileAsync("git", args, { cwd: root, timeout: timeoutMs, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -62,28 +70,42 @@ export function isRuntimeState(projectPath: string): boolean {
   return /^\.soturail(?:[\\/]|$)/i.test(projectPath);
 }
 
-/** Working-tree status of the whole repository, or null when Git could not provide it. */
-export async function gitStatus(root: string, workTree: GitWorkTree): Promise<GitStatusEntry[] | null> {
-  const result = await runGit(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"], 30000);
+/**
+ * Working-tree status of the whole repository, or null when Git could not provide it.
+ * One porcelain v2 call returns HEAD, branch and entries, so they describe the same moment.
+ */
+export async function gitStatus(root: string, workTree: GitWorkTree): Promise<GitStatus | null> {
+  const result = await runGit(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"], 30000);
   if (!result.ok) return null;
   const tokens = result.stdout.split("\0");
-  const entries: GitStatusEntry[] = [];
+  const status: GitStatus = { head: null, branch: null, entries: [] };
   for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index];
-    if (!token) continue;
-    const code = token.slice(0, 2);
-    const repoPath = token.slice(3);
-    const fromRepoPath = /[RC]/.test(code) ? tokens[index += 1] : undefined;
-    entries.push({ code, repoPath, ...(fromRepoPath ? { fromRepoPath } : {}), path: toProjectPath(workTree, repoPath), deleted: code[1] === "D" || code === "D " });
+    const token = tokens[index] ?? "";
+    const header = /^# branch\.(oid|head) (.*)$/.exec(token);
+    if (header) {
+      // "(initial)" and "(detached)" mean there is no commit or no branch.
+      const value = header[2] && !/^\((?:initial|detached)\)$/.test(header[2]) ? header[2] : null;
+      if (header[1] === "oid") status.head = value;
+      else status.branch = value;
+      continue;
+    }
+    // Fields before the path: ordinary "1", renamed or copied "2", unmerged "u", untracked "?".
+    const fields = { "1": 8, "2": 9, u: 10, "?": 1 }[token[0] ?? ""];
+    if (fields === undefined) continue;
+    const parts = token.split(" ");
+    const repoPath = parts.slice(fields).join(" ");
+    const code = token[0] === "?" ? "??" : (parts[1] ?? "").replace(/\./g, " ");
+    const fromRepoPath = token[0] === "2" ? tokens[index += 1] : undefined;
+    status.entries.push({ code, repoPath, ...(fromRepoPath ? { fromRepoPath } : {}), path: toProjectPath(workTree, repoPath), deleted: code[1] === "D" || code === "D " });
   }
-  return entries;
+  return status;
 }
 
 /** Changed project files, without SotuRail's own state; null when Git facts are unavailable (including outside a work tree). */
 export async function gitChangedFiles(root: string): Promise<GitStatusEntry[] | null> {
   const workTree = await gitWorkTree(root);
   const status = workTree ? await gitStatus(root, workTree) : null;
-  return status?.filter((entry) => !isRuntimeState(entry.path)) ?? null;
+  return status?.entries.filter((entry) => !isRuntimeState(entry.path)) ?? null;
 }
 
 export async function getCurrentGitCommit(root = process.cwd()): Promise<string | null> {
