@@ -27,8 +27,8 @@ The original plans included Design Rail, full Knowledge Graph, richer Diagram/Sp
 Priority work:
 
 - StructuralProvider for objective symbol/impact facts;
-- DependencyDocsProvider for version-matched dependency documentation;
-- richer Evidence Receipts and re-attestation;
+- `dependency.docs` sources beyond installed npm packages;
+- receipts linked to envelopes and outcomes, and re-attestation;
 - Context Spine / escalation policy;
 - knowledge drift propagation;
 - further legacy removal where v1 compatibility permits it;

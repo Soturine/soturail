@@ -6,7 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-24
+
+First 1.7 release on npm. The product code is the same as in the v1.7.0 tag.
+
+### Fixed
+
+- The README described v1.6: it called `dependency.docs` unavailable and left out `deps docs`, contract receipts, `run --summary-only`, the MCP Skills extension and the result of the agent pilot. Three architecture and roadmap pages had the same outdated statement.
+
 ## [1.7.0] - 2026-12-24
+
+Tagged, not published to npm; use 1.7.1.
 
 Trustworthy evidence and confined paths; see `docs/releases/RELEASE_NOTES_v1.7.0.md`.
 
