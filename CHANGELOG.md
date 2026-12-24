@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
+Safer output and installs; see `docs/releases/RELEASE_NOTES_v1.8.0.md`.
+
 ### Added
 
 - `soturail deps docs` supports Python: declared, locked and installed version, and the documents in the installed package. It reads the project's virtual environment as text and never starts Python. `--ecosystem` chooses when a project has both.
@@ -31,7 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Looking for secrets in a very long log line took time that grew with the square of its length: a 200 KB line of one kind took 10 s, now 1.5 s.
 - `agents install` never replaces a backup. Running it twice lost the original `AGENTS.md` or other instruction file. `agents uninstall` keeps a copy of a file that was edited after the installation.
 - `hooks install` stops when it cannot create a backup. For prompt-only hosts it used to replace the file.
-- `soturail run` summaries no longer lose failures. The old reducers picked lines by keyword and dropped the rest without saying so: with `node --test` the name of the failing test and the received value disappeared, and `git log` became "none detected". One excerpt replaces the four reducers: start, end and every failure with its context, in order, and each gap says how many lines it hides.
+- `soturail run` summaries no longer lose failures. The old reducers picked lines by keyword and dropped the rest without saying so: with `node --test` the name of the failing test and the received value disappeared, and `git log` became "none detected". One excerpt replaces the four reducers: start, end and the recognized failures with their context, in order, and each gap says how many lines it hides and how many of them may report a problem.
 - `run --summary-only` shows the result again when the output repeats an earlier run, instead of pointing to a `raw_id` that the agent may not have.
 - `hooks install claude` stops without changes when `.claude/settings.json` cannot be parsed. It used to replace the file. The first backup is no longer overwritten by later installs.
 - `hooks uninstall` removes what was installed and keeps later edits by the user. For Claude it removed nothing.
