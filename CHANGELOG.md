@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `soturail deps docs` supports Python: declared, locked and installed version, and the documents in the installed package. It reads the project's virtual environment as text and never starts Python. `--ecosystem` chooses when a project has both.
+
+### Changed
+
+- The npm package no longer contains audits, roadmaps, ecosystem research and old release notes. They stay in the repository.
+
 ### Security
 
 - The summary printed by `soturail run` is redacted. In 1.7.1 and earlier, a secret in a line that the summary kept was shown, although the full output was redacted.

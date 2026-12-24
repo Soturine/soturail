@@ -11,7 +11,7 @@ Status: **implemented in v1.6.0**. Implementation map:
 | Evidence-backed readiness, contract lifecycle, reason codes | `src/core/change-contract.ts`, `src/core/contract-lifecycle.ts`, `src/core/trust-decision.ts` |
 | Labeled lexical fallback | `src/core/skill-routing.ts`, `routeContext` |
 
-Planned: a StructuralProvider implementation (declared `unavailable`), agent-run selection scoring, and sources for `dependency.docs` beyond installed npm packages.
+Planned: a StructuralProvider implementation (declared `unavailable`), agent-run selection scoring, and sources for `dependency.docs` beyond installed npm and Python packages.
 
 ## Decision
 

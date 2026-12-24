@@ -81,7 +81,7 @@ Shipped in v1.6.0. Discovery is exposed through MCP `soturail.capabilities` / `s
 Unreleased, additive:
 
 - `soturail.readiness-receipt.v1` (`src/core/readiness-receipt.ts`): contract id, revision and foundation digest, workspace fingerprint, verdict, reason codes, and per run the raw id, exit code and raw log SHA-256. The checksum detects edits; it is not a signature.
-- `soturail.dependency-docs.v1` (`src/core/dependency-docs.ts`): `version.state` is `matched|mismatch|unlocked|not-installed|unknown`; documents carry their SHA-256; `trust` is always `untrusted-third-party`.
+- `soturail.dependency-docs.v1` (`src/core/dependency-docs.ts`): `ecosystem` is `npm|python`; `version.state` is `matched|mismatch|unlocked|not-installed|unknown`; documents carry their SHA-256; `trust` is always `untrusted-third-party`.
 - `soturail.run.v1` records may carry `workspace_changed_during_run`.
 - `soturail.release-artifacts.v1` manifests carry `workingTree` (`clean|dirty|unknown`).
 

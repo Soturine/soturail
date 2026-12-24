@@ -81,7 +81,83 @@ describe("dependency docs", () => {
     expect(JSON.stringify(result)).not.toContain("hunter2");
     for (const name of ["../lib", "lib/../../x", "a\\b", "", "@scope", ".."]) await expect(resolveDependencyDocs(name, root), name).rejects.toThrow(/Invalid npm package name/);
   });
+
+  describe("Python", () => {
+    const uvLock = (...entries: Array<[string, string]>) => `version = 1\n${entries.map(([name, version]) => `\n[[package]]\nname = "${name}"\nversion = "${version}"\nsource = { registry = "https://pypi.org/simple" }\n\n[package.metadata]\nname = "my-lib"\nversion = "9.9.9"\n`).join("")}`;
+
+    it("reads the virtual environment, the lockfile and the declaration", async () => {
+      for (const site of [".venv/lib/python3.12/site-packages", ".venv/Lib/site-packages"]) {
+        const root = await python({ site, installed: "1.2.0", files: { "uv.lock": uvLock(["other", "3.0"], ["my-lib", "1.2"]) } });
+        const result = await resolveDependencyDocs("My.Lib", root);
+        expect(result).toMatchObject({ ecosystem: "python", version: { state: "matched", declared: ">=1,<2", locked: "1.2", installed: "1.2.0" }, trust: "untrusted-third-party" });
+        expect(result.documents.map((item) => [item.kind, item.path])).toEqual([["readme", `${site}/my_lib-1.2.0.dist-info/METADATA`], ["types", `${site}/my_lib/__init__.py`]]);
+        expect(result.upstream).toEqual({ repository: "https://github.com/acme/my-lib", homepage: "https://example.com/", registry: "https://pypi.org/project/my-lib/1.2.0/", license: "MIT" });
+      }
+    });
+
+    it.each([
+      ["poetry.lock", uvLock(["my-lib", "1.3.0"]), "mismatch", "1.3.0"],
+      ["Pipfile.lock", JSON.stringify({ default: { "my-lib": { version: "==1.2.0" } } }), "matched", "1.2.0"],
+      ["requirements.txt", "# pins\nother==1\nmy_lib[fast]==1.2.0 ; python_version > '3' \\\n    --hash=sha256:aa\n", "matched", "1.2.0"],
+      ["constraints.txt", "my-lib==1.2.0\n", "matched", "1.2.0"],
+      ["requirements.txt", "my-lib>=1.2.0\n", "unlocked", null],
+      ["uv.lock", uvLock(["my-lib", "1.2.0"], ["my-lib", "1.1.0"]), "unlocked", null],
+      ["uv.lock", uvLock(["other", "1.2.0"]), "unlocked", null]
+    ])("reads %s (%#)", async (file, content, state, locked) => {
+      const root = await python({ installed: "1.2.0", files: { [file]: content } });
+      expect((await resolveDependencyDocs("my-lib", root)).version).toMatchObject({ state, locked, installed: "1.2.0" });
+    });
+
+    it("finds the declaration only where dependencies are declared", async () => {
+      const declared = async (pyproject: string) => (await resolveDependencyDocs("my-lib", await python({ files: { "pyproject.toml": pyproject } }))).version.declared;
+      expect(await declared('[project]\nname = "app"\ndependencies = [\n  "x[a]>=1", # "my-lib==0"\n  "my_lib[b] ~= 1.4; python_version > \'3.8\'",\n]\n')).toBe("~= 1.4");
+      expect(await declared('[dependency-groups]\ndev = ["my-lib"]\n')).toBe("any version");
+      expect(await declared('[tool.poetry.group.dev.dependencies]\nmy-lib = { version = "^1.0", extras = ["b"] }\n')).toBe("^1.0");
+      expect(await declared('[project]\nname = "my-lib"\nkeywords = ["my-lib"]\ndependencies = []\n[tool.x]\nitems = ["my-lib>=3"]\n')).toBeNull();
+      expect(await declared('[project]\ndependencies = ["my-lib @ git+https://user:hunter2@example.com/x.git"]\n')).not.toContain("hunter2");
+    });
+
+    it("keeps missing facts unknown and rejects unsafe names", async () => {
+      const root = await python({ files: { "uv.lock": uvLock(["my-lib", "1.2.0"]) } });
+      const missing = await resolveDependencyDocs("my-lib", root);
+      expect(missing.version).toMatchObject({ state: "not-installed", installed: null, locked: "1.2.0" });
+      expect(missing.notes).toContain("No .venv or venv in the project. An environment outside the repository is not read.");
+      expect((await resolveDependencyDocs("nope", root)).version.state).toBe("unknown");
+      expect((await resolveDependencyDocs("my-lib", await python({ installed: "1.2.0+cu118", files: { "requirements.txt": "my-lib==1.2.0" } }))).version.state).toBe("matched");
+      for (const name of ["../lib", "a/b", "@scope/lib", "", ".."]) await expect(resolveDependencyDocs(name, root), name).rejects.toThrow(/Invalid Python package name/);
+    });
+
+    it("prefers npm in a mixed project unless told otherwise", async () => {
+      const root = await python({ installed: "1.2.0", files: { "package.json": "{}" } });
+      const npm = await resolveDependencyDocs("my-lib", root);
+      expect(npm.ecosystem).toBe("npm");
+      expect(npm.notes.join()).toContain("--ecosystem python");
+      expect(await resolveDependencyDocs("my-lib", root, { ecosystem: "python" })).toMatchObject({ ecosystem: "python", version: { installed: "1.2.0" } });
+    });
+  });
 });
+
+async function python(options: { site?: string; installed?: string; files?: Record<string, string> }): Promise<string> {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-deps-"));
+  temporaryDirectories.push(base);
+  const site = options.site ?? ".venv/lib/python3.12/site-packages";
+  const info = `${site}/my_lib-${options.installed}.dist-info`;
+  const files: Record<string, string> = {
+    "pyproject.toml": '[project]\nname = "app"\ndependencies = ["my-lib>=1,<2"]\n',
+    ...(options.installed ? {
+      ".venv/pyvenv.cfg": "version = 3.12.0\n",
+      [`${info}/METADATA`]: `Metadata-Version: 2.4\nName: my-lib\nVersion: ${options.installed}\nLicense-Expression: MIT\nProject-URL: Homepage, https://example.com\nProject-URL: Source, https://github.com/acme/my-lib\n\n# My lib\nVersion: 9.9.9\n`,
+      [`${info}/RECORD`]: "my_lib/__init__.py,sha256=x,1\nmy_lib/py.typed,,\n_my_lib/__init__.pyi,,\n../../../outside/__init__.pyi,,\n",
+      [`${site}/my_lib/__init__.py`]: "\n"
+    } : {}),
+    ...options.files
+  };
+  for (const [file, content] of Object.entries(files)) {
+    await fs.mkdir(path.dirname(path.join(base, file)), { recursive: true });
+    await fs.writeFile(path.join(base, file), content);
+  }
+  return base;
+}
 
 async function project(options: { locked?: string; installed?: string; manifest?: Record<string, unknown>; range?: string }): Promise<string> {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-deps-"));
