@@ -25,7 +25,7 @@ Each one was reproduced before the fix and has a regression test.
 
 ## Review of this branch
 
-A review of the full diff found eight more defects, all fixed with tests. Six came from this round: a receipt stayed current after its contract was edited, a stale failure could be outvoted by another passing check, a changed link was followed outside the project, state of sibling packages counted as a change, submodule files left the index, and \u0060deps docs\u0060 missed hoisted and pnpm-linked packages. Two were older: \u0060reverse\u0060 read secret files, and \u0060spec task\u0060 followed a linked \u0060tasks.md\u0060 out of the project.
+A review of the full diff found eight more defects, all fixed with tests. Six came from this round: a receipt stayed current after its contract was edited, a stale failure could be outvoted by another passing check, a changed link was followed outside the project, state of sibling packages counted as a change, submodule files left the index, and `deps docs` missed hoisted and pnpm-linked packages. Two were older: `reverse` read secret files, and `spec task` followed a linked `tasks.md` out of the project.
 
 ## Decisions
 
@@ -42,7 +42,7 @@ A review of the full diff found eight more defects, all fixed with tests. Six ca
 
 | Check | Result |
 |---|---|
-| Full test suite (284 tests), typecheck (sources and tests), docs check, MCP smoke, architecture check, npm audit | Pass locally and, on Linux, macOS and Windows with Node 22 and 24, in CI at \u0060\u0060\u006030c6c21\u0060\u0060\u0060 |
+| Full test suite (284 tests), typecheck (sources and tests), docs check, MCP smoke, architecture check, npm audit | Pass locally and, on Linux, macOS and Windows with Node 22 and 24, in CI at `30c6c21` |
 | Oracle controls (12 tasks) | Pass, locally and in CI |
 | Native Rust tests | CI only; no Rust toolchain on the development machine |
 | MCP Skills extension | Exercised over stdio with a protocol client; no real host tried |
