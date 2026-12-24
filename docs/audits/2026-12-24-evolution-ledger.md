@@ -42,15 +42,18 @@ A review of the full diff found eight more defects, all fixed with tests. Six ca
 
 | Check | Result |
 |---|---|
-| Full test suite, typecheck (sources and tests), docs check, MCP smoke, architecture check, npm audit | See the checks on PR #4 for the final commit |
+| Full test suite (284 tests), typecheck (sources and tests), docs check, MCP smoke, architecture check, npm audit | Pass locally and, on Linux, macOS and Windows with Node 22 and 24, in CI at \u0060\u0060\u006030c6c21\u0060\u0060\u0060 |
 | Oracle controls (12 tasks) | Pass, locally and in CI |
 | Native Rust tests | CI only; no Rust toolchain on the development machine |
 | MCP Skills extension | Exercised over stdio with a protocol client; no real host tried |
-| Agent qualification with real hosts | NOT_RUN. The changes to Skills and instructions have no measured effect on agent cost or success |
+| Agent qualification, Claude Haiku 5.5, 12 tasks, one repetition | Same success with and without SotuRail (11/12), 6% more tokens. The agent never used SotuRail. [Report](../../benchmarks/agent-qualification/results/candidate-claude-haiku-20261224.report.md) |
+| Other hosts, and the MCP arm | NOT_RUN |
 
 ## Open
 
-- The measured overhead on small tasks (about 2.2×, October pilots) has not been measured again. The instructions now ask for less, but that is a hypothesis.
+- The Haiku pilot shows what SotuRail costs when it is installed and ignored, not what it costs or gives when used. One repetition only indicates a direction.
+- The 2.2× overhead of October was measured on Codex, which does use SotuRail. It has not been measured again; that the shorter instructions reduce it is a hypothesis.
+- Claude does not choose the Skills on small tasks. Whether it should is a product question: the instructions now tell agents that small changes need nothing extra.
 - `deps docs` reads npm lockfiles only.
 - Receipts and evidence are local files. An actor who can write `.soturail/` can forge them.
 
