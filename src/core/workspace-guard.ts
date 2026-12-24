@@ -61,20 +61,21 @@ export class WorkspaceGuard {
     return this.resolveInside(this.workspaceRoot, input, options);
   }
 
-  async realpathAndVerify(inputPath: string, boundary = this.projectRoot, mustExist = true): Promise<string> {
+  async realpathAndVerify(inputPath: string, boundary = this.projectRoot, mustExist = true, label = path.basename(inputPath)): Promise<string> {
     const resolved = path.resolve(inputPath);
     const canonicalBoundary = await this.canonicalBoundary(boundary);
     if (!isInside(boundary, resolved) && !isInside(canonicalBoundary, resolved)) {
-      throw new Error(`Path escapes allowed boundary: ${resolved}`);
+      throw new Error(`Path escapes allowed boundary: ${label}`);
     }
-    const canonicalTarget = await canonicalizeTarget(resolved, mustExist);
-    this.assertInside(canonicalBoundary, canonicalTarget);
+    const canonicalTarget = await canonicalizeTarget(resolved, mustExist, label);
+    this.assertInside(canonicalBoundary, canonicalTarget, label);
     return canonicalTarget;
   }
 
-  assertInside(boundary: string, target: string): void {
+  // Errors reach MCP clients: name the path as the caller wrote it, not where it resolves.
+  assertInside(boundary: string, target: string, label = path.basename(target)): void {
     if (!isInside(boundary, target)) {
-      throw new Error(`Path escapes allowed boundary: ${target}`);
+      throw new Error(`Path escapes allowed boundary: ${label}`);
     }
   }
 
@@ -140,7 +141,7 @@ export class WorkspaceGuard {
     if (!input || input.includes("\0")) throw new Error("Path must be a non-empty string without NUL bytes.");
     if (path.isAbsolute(input) && options.allowAbsolute === false) throw new Error(`Absolute paths are not allowed: ${input}`);
     const candidate = path.isAbsolute(input) ? path.resolve(input) : path.resolve(boundary, input);
-    return this.realpathAndVerify(candidate, boundary, options.mustExist !== false);
+    return this.realpathAndVerify(candidate, boundary, options.mustExist !== false, input);
   }
 
   private async canonicalBoundary(boundary: string): Promise<string> {
@@ -164,14 +165,14 @@ export class WorkspaceGuard {
   }
 }
 
-async function canonicalizeTarget(target: string, mustExist: boolean): Promise<string> {
+async function canonicalizeTarget(target: string, mustExist: boolean, label = path.basename(target)): Promise<string> {
   try {
     return path.normalize(await fs.realpath(target));
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (mustExist && code === "ENOENT") {
       // Keep the errno code for callers; replace Node's "ENOENT: ... realpath '<path>'" wording.
-      throw Object.assign(new Error(`Path not found: ${target}`), { code });
+      throw Object.assign(new Error(`Path not found: ${label}`), { code });
     }
     if (mustExist || code !== "ENOENT") throw error;
   }
@@ -185,7 +186,7 @@ async function canonicalizeTarget(target: string, mustExist: boolean): Promise<s
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       const parent = path.dirname(cursor);
-      if (samePath(parent, cursor)) throw new Error(`Unable to resolve an existing parent for: ${target}`);
+      if (samePath(parent, cursor)) throw new Error(`Unable to resolve an existing parent for: ${label}`);
       missing.push(path.basename(cursor));
       cursor = parent;
     }

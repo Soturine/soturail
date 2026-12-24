@@ -17,7 +17,10 @@ export interface RawRunRecord {
   sensitivity?: "unknown" | "normal" | "sensitive";
   redaction_version?: string;
   contains_probable_secrets?: boolean;
+  /** Workspace after the command finished. */
   workspace_fingerprint?: string;
+  /** Present only when the workspace changed while the command ran: the run proves neither state. */
+  workspace_changed_during_run?: boolean;
   retention_policy?: string;
   expires_at?: string;
 }
@@ -88,4 +91,11 @@ export class RawStore {
     const paths = getWorkspacePaths(this.root);
     return path.resolve(paths.root, record.path);
   }
+}
+
+/** What a recorded run says about the given workspace. A pass that saw the workspace move proves nothing; a failure still counts. */
+export function runBinding(record: RawRunRecord, currentFingerprint: string): "current" | "stale" | "unbound" {
+  if (!record.workspace_fingerprint) return "unbound";
+  const movedPass = record.workspace_changed_during_run === true && record.exit_code === 0;
+  return record.workspace_fingerprint === currentFingerprint && !movedPass ? "current" : "stale";
 }

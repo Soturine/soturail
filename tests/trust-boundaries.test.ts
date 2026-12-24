@@ -5,11 +5,12 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { formatFile } from "../src/commands/format.js";
+import { executeRunCommand } from "../src/commands/run.js";
 import { addMemory, proposeMemory } from "../src/commands/memory.js";
 import { addSpecTask, createSpec, listSpecTasks, markSpecTaskDone, validateSpecs } from "../src/commands/spec.js";
 import { exportAgents, installAgent } from "../src/core/agent-exporter.js";
 import { contractIntegrity, contractRevisionPath } from "../src/core/contract-lifecycle.js";
-import { createChangeContract } from "../src/core/change-contract.js";
+import { contractFoundationDigest, createChangeContract } from "../src/core/change-contract.js";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths } from "../src/core/config.js";
 import { offloadContext, restoreOffload, selectContext } from "../src/core/context-intelligence.js";
 import { auditDiagram } from "../src/core/diagram-rail.js";
@@ -240,6 +241,61 @@ describe("contract scope", () => {
     const contract = await createChangeContract(contractInput(["src"]), root);
     await expect(contractIntegrity({ ...contract, baselineHead: "--output=planted.txt" }, root)).rejects.toThrow(/not a commit id/);
     await expect(fs.access(path.join(root, "planted.txt"))).rejects.toThrow();
+  });
+});
+
+describe("evidence binds to one unchanged state", () => {
+  const edit = (code: number) => `"${process.execPath}" -e "require('fs').writeFileSync('a.ts', '// edited'); process.exit(${code}) // npm test"`;
+  const execute = (command: string, root: string) => executeRunCommand([command], {}, root);
+
+  it("does not accept a pass whose workspace changed while it ran, and accepts the stable rerun", async () => {
+    const root = await gitProject();
+    const first = await execute(edit(0), root);
+    expect(first.record.workspace_changed_during_run).toBe(true);
+    expect(first.summary).toContain("not evidence for the current state");
+    expect((await collectEvidence(root)).evidence.status).toBe("unverified");
+
+    const second = await execute(edit(0), root);
+    expect(second.record.workspace_changed_during_run).toBeUndefined();
+    expect((await collectEvidence(root)).evidence.status).toBe("verified");
+  });
+
+  it("keeps a failure blocking even when the workspace changed while it ran", async () => {
+    const root = await gitProject();
+    await execute(edit(1), root);
+    expect((await collectEvidence(root)).evidence.status).toBe("blocked");
+  });
+
+  it("does not report movement in a project without Git", async () => {
+    const { root } = await projectWithOutside();
+    expect((await execute(`"${process.execPath}" -e "0"`, root)).record.workspace_changed_during_run).toBeUndefined();
+  });
+
+  it("detects a moved contract baseline and still accepts digests from before it was covered", async () => {
+    const root = await gitProject();
+    const contract = await createChangeContract(contractInput(["src"]), root);
+    const other = (await exec("git", ["commit-tree", "HEAD^{tree}", "-m", "other"], { cwd: root, windowsHide: true })).stdout.trim();
+    expect((await contractIntegrity({ ...contract, baselineHead: other }, root)).reasons.map((item) => item.code)).toContain("contract_modified");
+
+    const { baselineHead, ...unbound } = contract;
+    const legacy = { ...contract, foundationDigest: contractFoundationDigest(unbound) };
+    expect(baselineHead).toBeTruthy();
+    expect((await contractIntegrity(legacy, root)).state).toBe("intact");
+    expect((await contractIntegrity({ ...legacy, intent: "edited" }, root)).state).toBe("revision-required");
+  });
+});
+
+describe("guard errors", () => {
+  it("name the path the caller wrote, not where it resolves", async () => {
+    const { root, outside } = await projectWithOutside();
+    await fs.symlink(outside, path.join(root, "link"), process.platform === "win32" ? "junction" : "dir");
+    const guard = new WorkspaceGuard(root);
+    for (const input of ["link/canary.md", "../outside/canary.md", "docs/missing.md"]) {
+      const message = await guard.assertAllowedRead(input).then(() => "", (error: Error) => error.message);
+      expect(message).toContain(input);
+      expect(message).not.toContain(path.dirname(root));
+      expect(message).not.toContain(path.basename(path.dirname(root)));
+    }
   });
 });
 

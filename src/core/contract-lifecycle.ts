@@ -3,9 +3,9 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { artifactStore } from "./artifact-store.js";
-import { ChangeContractSchema, contractFoundationDigest, createChangeContract, digestSources, type ChangeContract, type ChangeContractInput, type ReadinessSnapshot } from "./change-contract.js";
+import { ChangeContractSchema, contractFoundationDigest, matchesFoundationDigest, createChangeContract, digestSources, type ChangeContract, type ChangeContractInput, type ReadinessSnapshot } from "./change-contract.js";
 import { ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
-import type { RawRunRecord } from "./raw-store.js";
+import { runBinding, type RawRunRecord } from "./raw-store.js";
 import { reason, type TrustReason } from "./trust-decision.js";
 import { createWorkspaceFingerprint } from "./workspace-fingerprint.js";
 import { gitWorkTree, isRuntimeState, runGit, toProjectPath } from "./git.js";
@@ -83,7 +83,7 @@ export async function contractIntegrity(contract: ChangeContract, root = process
     return { state: "legacy", reasons: [] };
   }
   const reasons: TrustReason[] = [];
-  if (contract.foundationDigest !== contractFoundationDigest(contract)) reasons.push(reason("contract_modified", "Contract foundation was edited after creation; create a revision with `soturail contract revise`."));
+  if (!matchesFoundationDigest(contract)) reasons.push(reason("contract_modified", "Contract foundation was edited after creation; create a revision with `soturail contract revise`."));
   for (const source of contract.foundationSources ?? []) {
     const current = await digestSources([source.path], root).then((items) => items[0]?.sha256).catch(() => null);
     if (current !== source.sha256) reasons.push(reason("contract_source_changed", `Contract source ${current === null ? "is missing" : "changed"}: ${source.path}`, source.path));
@@ -187,7 +187,7 @@ export async function buildReadinessSnapshot(contract: ChangeContract, root = pr
   const runState = (command: string) => {
     const run = [...runs].reverse().find((item) => normalizeCommand(item.command) === normalizeCommand(command));
     if (!run) return { check: command, state: "missing" as const };
-    if (run.workspace_fingerprint !== workspace.fingerprint) return { check: command, state: "stale" as const, rawId: run.raw_id };
+    if (runBinding(run, workspace.fingerprint) !== "current") return { check: command, state: "stale" as const, rawId: run.raw_id };
     return { check: command, state: run.exit_code === 0 ? "current-pass" as const : "current-fail" as const, rawId: run.raw_id };
   };
   const passes = (command: string) => runState(command).state === "current-pass";

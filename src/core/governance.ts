@@ -18,6 +18,8 @@ export interface GovernanceVerdict {
   verdict: GovernanceVerdictValue;
   reasons: string[];
   policyDigest: string;
+  /** Digest of the payload this verdict was given for; absent when nothing was evaluated. */
+  payloadDigest?: string;
   evaluatedAt: string;
 }
 
@@ -52,7 +54,7 @@ export class NativeMinimalGovernanceProvider implements GovernanceProvider {
     if (!snapshot.workspaceFingerprint) reasons.push("Workspace fingerprint is required.");
     if (capability?.approvalRequired && snapshot.approval !== "approved") reasons.push("Explicit approval is required for this capability.");
     if (snapshot.approval === "rejected") reasons.push("Approval was explicitly rejected.");
-    return verdict(this.id, point, reasons.length === 0 ? "allow" : "deny", reasons.length ? reasons : ["Native deterministic authority policy passed."]);
+    return { ...verdict(this.id, point, reasons.length === 0 ? "allow" : "deny", reasons.length ? reasons : ["Native deterministic authority policy passed."]), payloadDigest: snapshot.payloadDigest };
   }
 
   async validate(): Promise<ValidationResult> {

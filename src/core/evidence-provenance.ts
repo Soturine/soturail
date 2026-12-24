@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
-import type { RawRunRecord } from "./raw-store.js";
+import { runBinding, type RawRunRecord } from "./raw-store.js";
 import { makeRailId, pathExists, redactProbableSecrets } from "./rail-utils.js";
 import { createWorkspaceFingerprint, type WorkspaceFingerprint } from "./workspace-fingerprint.js";
 import { createArtifactEnvelope } from "./artifact-envelope.js";
@@ -180,8 +180,8 @@ function latestChecks(records: RawRunRecord[]): RawRunRecord[] {
 
 /** A run is evidence only for the workspace it ran against. */
 function checkStatus(record: RawRunRecord, currentFingerprint: string): EvidenceStatus {
-  if (!record.workspace_fingerprint) return "unverified";
-  if (record.workspace_fingerprint !== currentFingerprint) return "stale";
+  const binding = runBinding(record, currentFingerprint);
+  if (binding !== "current") return binding === "stale" ? "stale" : "unverified";
   return record.exit_code === 0 ? "verified" : "blocked";
 }
 
