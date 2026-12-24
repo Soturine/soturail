@@ -4,6 +4,7 @@ import { ensureWorkspace, getWorkspacePaths, relativeToRoot, writeJson } from ".
 import { validateMermaidDiagram, type DiagramValidationReport } from "./diagram-validator.js";
 import { readWorkflow } from "./workflow-store.js";
 import { pathExists, stableSlug } from "./rail-utils.js";
+import { WorkspaceGuard } from "./workspace-guard.js";
 
 export interface DiagramAuditReport {
   schemaVersion: "soturail.diagram.audit.v1";
@@ -65,13 +66,13 @@ export async function createDiagram(feature: string, root = process.cwd()): Prom
 }
 
 export async function auditDiagram(file: string, root = process.cwd()): Promise<{ report: DiagramAuditReport; output: string }> {
-  const filePath = path.resolve(root, file);
+  const filePath = await new WorkspaceGuard(root).assertAllowedRead(file, { mustExist: false });
   const existsFile = await pathExists(filePath);
   const raw = existsFile ? await fs.readFile(filePath, "utf8") : "";
   const specPath = matchingSpecPath(filePath);
   const report: DiagramAuditReport = {
     schemaVersion: "soturail.diagram.audit.v1",
-    file: relativeToRoot(root, filePath),
+    file: await new WorkspaceGuard(root).projectRelative(filePath),
     exists: existsFile,
     containsMermaid: /```mermaid/i.test(raw),
     fenceOk: countMatches(raw, /```/g) % 2 === 0,

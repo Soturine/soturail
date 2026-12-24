@@ -6,6 +6,8 @@ import type { HarnessFailureRecord } from "./harness-rail.js";
 import type { PolicyDecision, PolicyQueueItem } from "./policy-rail.js";
 import type { RawRunRecord } from "./raw-store.js";
 import { pathExists, stableSlug } from "./rail-utils.js";
+import { gitChangedFiles, type GitStatusEntry } from "./git.js";
+import { assertArtifactId } from "./workspace-guard.js";
 
 export type WorkflowState = "draft" | "planned" | "active" | "verifying" | "ready_for_review" | "closed" | "blocked";
 
@@ -133,7 +135,7 @@ export async function listWorkflows(root = process.cwd()): Promise<WorkflowRecor
 }
 
 export async function readWorkflow(id: string, root = process.cwd()): Promise<WorkflowRecord> {
-  const filePath = path.join(getWorkspacePaths(root).workflowsDir, id, "workflow.yml");
+  const filePath = path.join(getWorkspacePaths(root).workflowsDir, assertArtifactId(id, "workflow id"), "workflow.yml");
   const raw = await fs.readFile(filePath, "utf8").catch(async (error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
     throw new Error(await missingWorkflowMessage(id, root));
@@ -206,7 +208,7 @@ export async function workflowWork(id: string | undefined, note = "Progress reco
     "",
     note,
     "",
-    `- changed_files: ${changedFiles.length}`,
+    `- changed_files: ${changedFiles?.length ?? "unavailable"}`,
     `- raw_ids: ${rawRecords.length}`,
     `- harness_failures: ${failures.filter((failure) => failure.workflowId === workflowId || !failure.workflowId).length}`,
     ""
@@ -219,7 +221,7 @@ export async function workflowWork(id: string | undefined, note = "Progress reco
     `state: ${record.state}`,
     `work_path: ${relativeToRoot(root, workPath)}`,
     `progress_appended: ${note}`,
-    `changed_files: ${changedFiles.length}`,
+    `changed_files: ${changedFiles?.length ?? "unavailable"}`,
     `raw_ids: ${rawRecords.length}`,
     `harness_failures: ${failures.length}`
   ].join("\n") + "\n";
@@ -557,18 +559,18 @@ function parsePerspective(value: string): WorkflowReviewPerspective[] {
   return [normalized];
 }
 
-function reviewResultFor(name: WorkflowReviewPerspective, changedFiles: string[], failures: HarnessFailureRecord[]): "pass" | "warn" {
-  if (name === "tests" && changedFiles.length === 0) return "warn";
+function reviewResultFor(name: WorkflowReviewPerspective, changedFiles: GitStatusEntry[] | null, failures: HarnessFailureRecord[]): "pass" | "warn" {
+  if (name === "tests" && !changedFiles?.length) return "warn";
   if (name === "agent-readiness" && failures.length > 0) return "warn";
   return "pass";
 }
 
-function reviewNotesFor(name: WorkflowReviewPerspective, record: WorkflowRecord, changedFiles: string[], failures: HarnessFailureRecord[]): string[] {
+function reviewNotesFor(name: WorkflowReviewPerspective, record: WorkflowRecord, changedFiles: GitStatusEntry[] | null, failures: HarnessFailureRecord[]): string[] {
   const common = `Workflow ${record.id} is in state ${record.state}.`;
   const map: Record<WorkflowReviewPerspective, string[]> = {
     security: [common, "Check secrets, raw log exposure, policy queue and MCP exposure before handoff."],
     docs: [common, "Confirm README/docs/release notes reflect changed behavior."],
-    tests: [common, changedFiles.length > 0 ? "Changed files detected; verify tests cover the change." : "No changed files detected; add evidence before claiming implementation."],
+    tests: [common, changedFiles === null ? "Git changes are unavailable; add evidence before claiming implementation." : changedFiles.length > 0 ? "Changed files detected; verify tests cover the change." : "No changed files detected; add evidence before claiming implementation."],
     release: [common, "Release actions remain manual; npm publish and GitHub release require explicit human action."],
     context: [common, "Use context route/select and role packs instead of dumping the whole repo."],
     "agent-readiness": [common, failures.length > 0 ? "Harness failures exist; convert them into rules/docs/memory/workflow checks." : "No harness failures recorded for this workflow."]
@@ -610,18 +612,6 @@ async function currentReleaseNotesPath(root: string): Promise<string | null> {
     return await pathExists(notes) ? relativeToRoot(root, notes) : null;
   } catch {
     return null;
-  }
-}
-
-async function gitChangedFiles(root: string): Promise<string[]> {
-  const git = await import("node:child_process");
-  const util = await import("node:util");
-  const execFileAsync = util.promisify(git.execFile);
-  try {
-    const { stdout } = await execFileAsync("git", ["diff", "--name-only", "--", "."], { cwd: root, timeout: 3000, windowsHide: true });
-    return stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  } catch {
-    return [];
   }
 }
 

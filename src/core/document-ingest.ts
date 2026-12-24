@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { promises as fs } from "node:fs";
 import path from "node:path";
+import { readProjectFile } from "./workspace-guard.js";
 
 export type IngestType = "rules" | "requirements" | "docs" | "course";
 
@@ -23,16 +23,15 @@ export function isIngestType(value: string): value is IngestType {
 }
 
 export async function ingestDocument(file: string, type: IngestType, root = process.cwd()): Promise<IngestedDocument> {
-  const absolute = path.resolve(root, file);
   const extension = path.extname(file).toLowerCase();
   if (extension === ".pdf") {
     throw new Error("PDF extraction is experimental in v0.2.0 and not enabled without a safe text extractor.");
   }
-  const raw = await fs.readFile(absolute, "utf8");
+  const source = await readProjectFile(file, root);
+  const raw = source.content.toString("utf8");
   const text = extension === ".json" ? JSON.stringify(JSON.parse(raw), null, 2) : raw;
-  const sourceFile = path.normalize(path.relative(root, absolute)).replace(/\\/g, "/");
   return {
-    source_file: sourceFile,
+    source_file: source.relative,
     type,
     text,
     content_hash: createHash("sha256").update(text).digest("hex"),

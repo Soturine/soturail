@@ -1,28 +1,101 @@
 import { execFile } from "node:child_process";
-import { promises as fs } from "node:fs";
+import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
+import path from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
-export async function getCurrentGitCommit(root = process.cwd()): Promise<string | null> {
+// One owner for Git facts. A failed Git call is reported as a failure and never as
+// "no changes": an empty list would make edited workspaces look clean.
+
+export type GitResult =
+  | { ok: true; stdout: string }
+  /** `exit`: Git answered with an error. `unavailable`: no answer (missing binary, timeout, output overflow). */
+  | { ok: false; failure: "exit" | "unavailable" };
+
+export interface GitWorkTree {
+  topLevel: string;
+  /** Project root relative to the repository root, e.g. `packages/app/`; empty at the top level. */
+  prefix: string;
+}
+
+export interface GitStatusEntry {
+  /** Two-letter porcelain code. */
+  code: string;
+  /** Repository-relative path, exactly as Git reports it. */
+  repoPath: string;
+  /** Previous repository-relative path of a rename or copy. */
+  fromRepoPath?: string;
+  /** Project-relative POSIX path; starts with `../` when the file is outside the project directory. */
+  path: string;
+  deleted: boolean;
+}
+
+export async function runGit(root: string, args: string[], timeoutMs = 5000): Promise<GitResult> {
   try {
-    const { stdout } = await execFileAsync("git", ["rev-parse", "HEAD"], {
-      cwd: root,
-      timeout: 3000,
-      windowsHide: true
-    });
-    const hash = stdout.trim();
-    return hash.length > 0 ? hash : null;
-  } catch {
-    return null;
+    const { stdout } = await execFileAsync("git", args, { cwd: root, timeout: timeoutMs, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    return { ok: true, stdout };
+  } catch (error) {
+    return { ok: false, failure: typeof (error as { code?: unknown }).code === "number" ? "exit" : "unavailable" };
   }
+}
+
+export async function gitWorkTree(root: string): Promise<GitWorkTree | null> {
+  const result = await runGit(root, ["rev-parse", "--is-inside-work-tree", "--show-prefix", "--show-toplevel"]);
+  if (!result.ok) return null;
+  const [inside, prefix = "", topLevel = ""] = result.stdout.split(/\r?\n/);
+  return inside === "true" && topLevel ? { topLevel, prefix } : null;
+}
+
+/** Translate a repository-relative path; Git reports those even when run in a subdirectory. */
+export function toProjectPath(workTree: GitWorkTree, repoPath: string): string {
+  return path.posix.relative(`/${workTree.prefix}`, `/${repoPath}`);
+}
+
+/**
+ * SotuRail's own state (raw logs, evidence, metrics, contracts) is not part of the change being
+ * worked on. `soturail init` does not gitignore all of `.soturail/`, so without this every
+ * recorded run would change the workspace it was just bound to.
+ */
+export function isRuntimeState(projectPath: string): boolean {
+  return /^\.soturail(?:[\\/]|$)/i.test(projectPath);
+}
+
+/** Working-tree status of the whole repository, or null when Git could not provide it. */
+export async function gitStatus(root: string, workTree: GitWorkTree): Promise<GitStatusEntry[] | null> {
+  const result = await runGit(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"], 30000);
+  if (!result.ok) return null;
+  const tokens = result.stdout.split("\0");
+  const entries: GitStatusEntry[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (!token) continue;
+    const code = token.slice(0, 2);
+    const repoPath = token.slice(3);
+    const fromRepoPath = /[RC]/.test(code) ? tokens[index += 1] : undefined;
+    entries.push({ code, repoPath, ...(fromRepoPath ? { fromRepoPath } : {}), path: toProjectPath(workTree, repoPath), deleted: code[1] === "D" || code === "D " });
+  }
+  return entries;
+}
+
+/** Changed project files, without SotuRail's own state; null when Git facts are unavailable (including outside a work tree). */
+export async function gitChangedFiles(root: string): Promise<GitStatusEntry[] | null> {
+  const workTree = await gitWorkTree(root);
+  const status = workTree ? await gitStatus(root, workTree) : null;
+  return status?.filter((entry) => !isRuntimeState(entry.path)) ?? null;
+}
+
+export async function getCurrentGitCommit(root = process.cwd()): Promise<string | null> {
+  const result = await runGit(root, ["rev-parse", "HEAD"]);
+  return result.ok ? result.stdout.trim() || null : null;
 }
 
 export async function hashFile(filePath: string): Promise<string | null> {
   try {
-    const buffer = await fs.readFile(filePath);
-    return createHash("sha256").update(buffer).digest("hex");
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(filePath)) hash.update(chunk as Buffer);
+    return hash.digest("hex");
   } catch {
     return null;
   }

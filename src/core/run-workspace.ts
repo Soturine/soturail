@@ -5,6 +5,7 @@ import type { PolicyDecision } from "./policy-rail.js";
 import { makeRailId, pathExists } from "./rail-utils.js";
 import { createRunManifest } from "./run-manifest.js";
 import { artifactStore } from "./artifact-store.js";
+import { assertArtifactId } from "./workspace-guard.js";
 
 export interface RunWorkspaceRecord {
   schemaVersion: "soturail.run.v1";
@@ -76,7 +77,7 @@ export async function createRunWorkspace(
 
 export async function showRunWorkspace(runId: string, root = process.cwd()): Promise<string> {
   const paths = getWorkspacePaths(root);
-  const dir = path.join(paths.runsDir, runId);
+  const dir = path.join(paths.runsDir, assertArtifactId(runId, "run id"));
   const raw = await fs.readFile(path.join(dir, "workspace.json"), "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") throw new Error(`Run workspace not found: ${runId}`);
     throw error;

@@ -4,6 +4,7 @@ import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToR
 import type { BrainClaimKind, BrainClaimRecord, BrainGapRecord } from "./project-brain.js";
 import { initBrain } from "./project-brain.js";
 import { makeRailId, pathExists, sha256Text, summarizeText } from "./rail-utils.js";
+import { WorkspaceGuard } from "./workspace-guard.js";
 
 export interface ReverseScanReport {
   schemaVersion: "soturail.reverse.scan.v1";
@@ -265,6 +266,7 @@ async function makeClaim(root: string, claim: string, kind: BrainClaimKind, sour
 
 async function listTargetFiles(target: string, root: string): Promise<string[]> {
   const resolved = path.resolve(root, target);
+  await new WorkspaceGuard(root).resolveProjectPath(target, { mustExist: false });
   const stat = await fs.stat(resolved).catch(() => null);
   if (!stat) return [];
   const output: string[] = [];

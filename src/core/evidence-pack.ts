@@ -11,6 +11,7 @@ import { detectNativeEngine } from "./native-engine.js";
 import { makeRailId, pathExists } from "./rail-utils.js";
 import { readWorkflow } from "./workflow-store.js";
 import { SOTURAIL_VERSION } from "./version.js";
+import { gitChangedFiles } from "./git.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -91,7 +92,7 @@ export async function buildWorkflowEvidence(id: string, root = process.cwd()): P
     "",
     "### Changed Files",
     "",
-    ...(changedFiles.length > 0 ? changedFiles.map((file) => `- ${file}`) : ["- none detected"]),
+    ...(changedFiles === null ? ["- unavailable: Git status could not be read"] : changedFiles.length > 0 ? changedFiles.map((file) => `- ${file.path}`) : ["- none detected"]),
     "",
     `- snapshots: ${relativeToRoot(root, paths.fsSnapshotsDir)}`,
     "- Run `soturail fs diff` for current git diff evidence.",
@@ -169,15 +170,6 @@ async function readPackageVersion(root: string): Promise<string | null> {
     return parsed.version ?? null;
   } catch {
     return null;
-  }
-}
-
-async function gitChangedFiles(root: string): Promise<string[]> {
-  try {
-    const { stdout } = await execFileAsync("git", ["diff", "--name-only", "--", "."], { cwd: root, timeout: 3000, windowsHide: true });
-    return stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  } catch {
-    return [];
   }
 }
 

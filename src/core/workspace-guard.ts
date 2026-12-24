@@ -14,6 +14,34 @@ export interface PathAccessOptions extends ResolvePathOptions {
   allowVcsInternals?: boolean;
 }
 
+const RESERVED_WINDOWS_NAME = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
+
+/**
+ * Validate an identifier that becomes a file or directory name inside a SotuRail store.
+ * Unicode names are allowed; anything that could change directory, address an alternate
+ * data stream or name a device is refused on every platform.
+ */
+export function assertArtifactId(id: string, label = "artifact id"): string {
+  if (!id || id.length > 200 || /[\\/:*?"<>|\x00-\x1f]/.test(id) || /^\.+$/.test(id) || /[. ]$/.test(id) || RESERVED_WINDOWS_NAME.test(id)) {
+    throw new Error(`Invalid ${label}: expected a plain identifier without path separators or reserved characters.`);
+  }
+  return id;
+}
+
+export interface ProjectFile {
+  absolute: string;
+  /** Project-relative POSIX path. */
+  relative: string;
+  content: Buffer;
+}
+
+/** Read a caller-named project file: inside the project, not a raw log, secret file or Git internal. */
+export async function readProjectFile(input: string, root = process.cwd()): Promise<ProjectFile> {
+  const guard = new WorkspaceGuard(root);
+  const absolute = await guard.assertAllowedRead(input);
+  return { absolute, relative: await guard.projectRelative(absolute), content: await fs.readFile(absolute) };
+}
+
 export class WorkspaceGuard {
   readonly projectRoot: string;
   readonly workspaceRoot: string;
@@ -95,14 +123,15 @@ export class WorkspaceGuard {
     const relative = normalizeForComparison(path.relative(comparisonRoot, resolved));
     const segments = relative.split("/").filter(Boolean);
     const basename = (segments.at(-1) ?? "").toLowerCase();
-    if (segments[0]?.toLowerCase() === ".git") return "vcs-internal";
+    if (segments.some((segment) => segment.toLowerCase() === ".git")) return "vcs-internal";
     if (segments[0]?.toLowerCase() === ".soturail" && segments[1]?.toLowerCase() === "raw") return "raw-log";
     if (segments[0]?.toLowerCase() === ".soturail") return "soturail-state";
     if (
       basename === ".env"
       || basename.startsWith(".env.")
-      || /\.(?:pem|key|p12|pfx)$/i.test(basename)
-      || /^(?:id_rsa|id_ed25519|credentials|secrets?)(?:\.|$)/i.test(basename)
+      || /^\.(?:npmrc|netrc|pypirc|pgpass|git-credentials)$/i.test(basename)
+      || /\.(?:pem|key|p12|pfx|jks|keystore)$/i.test(basename)
+      || /^(?:id_(?:rsa|dsa|ecdsa|ed25519)|credentials|secrets?)(?:\.|$)/i.test(basename)
     ) return "secret";
     return "normal";
   }

@@ -6,9 +6,12 @@ import type { MemoryRailRecord } from "./memory-rail.js";
 import { RawStore } from "./raw-store.js";
 import { keywordScore, makeRailId, redactProbableSecrets, summarizeText } from "./rail-utils.js";
 import { estimateTokens, tokenEstimateNote } from "./token-estimator.js";
+import { assertArtifactId, readProjectFile } from "./workspace-guard.js";
 
 export type ContextExpert = "code" | "docs" | "release" | "security" | "workflow" | "memory" | "research";
 export type RolePack = "planner" | "executor" | "reviewer" | "release-manager" | "researcher";
+
+export type RoutingAuthority = "agent-declared" | "heuristic-fallback";
 
 export interface ContextSelection {
   schemaVersion: "soturail.context.selection.v1";
@@ -19,7 +22,13 @@ export interface ContextSelection {
   expert: ContextExpert;
   role: RolePack;
   /** Who chose expert/role: the agent explicitly, or the lexical fallback. */
-  routing: { authority: "agent-declared" | "heuristic-fallback"; reason: string };
+  routing: {
+    /** `agent-declared` only when both dimensions were declared; `mixed` when one fell back. */
+    authority: RoutingAuthority | "mixed";
+    reason: string;
+    expert: RoutingAuthority;
+    role: RoutingAuthority;
+  };
   items: ContextSelectionItem[];
 }
 
@@ -83,8 +92,12 @@ export async function selectContext(query: string, limit = 10, root = process.cw
   const config = await loadConfig(root);
   const repo = await scanRepository(root, config);
   const fallback = routeContext(query);
-  const agentDeclared = declared.expert !== undefined || declared.role !== undefined;
-  const route = { expert: declared.expert ?? fallback.expert, role: declared.role ?? fallback.role, reason: agentDeclared ? "declared by the agent" : fallback.reason };
+  const expertAuthority: RoutingAuthority = declared.expert === undefined ? "heuristic-fallback" : "agent-declared";
+  const roleAuthority: RoutingAuthority = declared.role === undefined ? "heuristic-fallback" : "agent-declared";
+  const mixed = expertAuthority !== roleAuthority;
+  const reason = mixed
+    ? `${declared.expert === undefined ? "role" : "expert"} declared by the agent; ${declared.expert === undefined ? "expert" : "role"} from ${fallback.reason}`
+    : declared.expert === undefined ? fallback.reason : "declared by the agent";
   const fileItems = await rankFiles(repo.files, query, root);
   const memoryItems = (await readJsonl<MemoryRailRecord>(paths.memoryRecordsFile)).map((record) => {
     const score = keywordScore(query, `${record.text} ${record.tags.join(" ")}`);
@@ -103,9 +116,9 @@ export async function selectContext(query: string, limit = 10, root = process.cw
     createdAt: new Date().toISOString(),
     query,
     limit,
-    expert: route.expert,
-    role: route.role,
-    routing: { authority: agentDeclared ? "agent-declared" : "heuristic-fallback", reason: route.reason },
+    expert: declared.expert ?? fallback.expert,
+    role: declared.role ?? fallback.role,
+    routing: { authority: mixed ? "mixed" : expertAuthority, reason, expert: expertAuthority, role: roleAuthority },
     items: [...fileItems, ...memoryItems]
       .filter((item) => item.score > 0)
       .sort((left, right) => right.score - left.score)
@@ -179,11 +192,13 @@ export async function offloadContext(input: string, root = process.cwd()): Promi
   const paths = getWorkspacePaths(root);
   let source = input;
   let content: Buffer | null = null;
-  const filePath = path.resolve(root, input);
   try {
-    content = await fs.readFile(filePath);
-    source = relativeToRoot(root, filePath);
-  } catch {
+    const file = await readProjectFile(input, root);
+    content = file.content;
+    source = file.relative;
+  } catch (error) {
+    // Only a missing file may mean "this is a raw_id"; a denied path stays denied.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     content = await new RawStore(root).readRaw(input);
     if (!content) throw new Error(`Could not find local file or raw_id: ${input}`);
     source = `raw_id:${input}`;
@@ -207,7 +222,7 @@ export async function offloadContext(input: string, root = process.cwd()): Promi
 }
 
 export async function restoreOffload(id: string, root = process.cwd()): Promise<string> {
-  const contentPath = path.join(getWorkspacePaths(root).contextOffloadDir, `${id}.txt`);
+  const contentPath = path.join(getWorkspacePaths(root).contextOffloadDir, `${assertArtifactId(id, "offload id")}.txt`);
   return fs.readFile(contentPath, "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") throw new Error(`Offload not found: ${id}`);
     throw error;

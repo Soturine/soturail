@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Command } from "commander";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "../core/config.js";
 import { getCurrentGitCommit, hashFile } from "../core/git.js";
+import { WorkspaceGuard } from "../core/workspace-guard.js";
 import {
   captureMemoryFromFile,
   consolidateMemory,
@@ -58,9 +59,9 @@ export async function addMemory(content: string, options: MemoryAddOptions = {},
   };
 
   if (options.file) {
-    const absolute = path.resolve(root, options.file);
-    const digest = await hashFile(absolute);
-    record.scope = path.normalize(path.relative(root, absolute)).replace(/\\/g, "/");
+    const scope = await fileScope(root, options.file);
+    const digest = await hashFile(scope.absolute);
+    record.scope = scope.relative;
     if (digest) {
       record.file_hash = digest;
     }
@@ -82,9 +83,16 @@ async function fileHashes(root: string, file?: string): Promise<Record<string, s
   if (!file) {
     return undefined;
   }
-  const absolute = path.resolve(root, file);
-  const digest = await hashFile(absolute);
-  return digest ? { [path.normalize(path.relative(root, absolute)).replace(/\\/g, "/")]: digest } : undefined;
+  const scope = await fileScope(root, file);
+  const digest = await hashFile(scope.absolute);
+  return digest ? { [scope.relative]: digest } : undefined;
+}
+
+/** A memory may be scoped to a file that does not exist yet, but never to one outside the project. */
+async function fileScope(root: string, file: string): Promise<{ absolute: string; relative: string }> {
+  const guard = new WorkspaceGuard(root);
+  const absolute = await guard.assertAllowedRead(file, { mustExist: false });
+  return { absolute, relative: await guard.projectRelative(absolute) };
 }
 
 export async function proposeMemory(text: string, options: MemoryAddOptions = {}, root = process.cwd()): Promise<PendingMemoryRecord> {
