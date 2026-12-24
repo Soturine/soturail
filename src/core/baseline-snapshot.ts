@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { getWorkspacePaths, relativeToRoot, writeJson } from "./config.js";
+import { resolveSpawn } from "./spawn-command.js";
 import { SOTURAIL_VERSION } from "./version.js";
 
 const execFileAsync = promisify(execFile);
@@ -247,8 +248,7 @@ async function readJson(filePath: string): Promise<Record<string, unknown>> {
 
 async function run(command: string, args: string[], cwd: string, allowFailure = false): Promise<{ code: number; stdout: string; stderr: string }> {
   try {
-    const executable = resolveWindowsCommand(command);
-    const runner = windowsScriptRunner(executable, args);
+    const runner = resolveSpawn(command, args);
     const result = await execFileAsync(runner.command, runner.args, { cwd, windowsHide: true, timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
     return { code: 0, stdout: result.stdout, stderr: result.stderr };
   } catch (error) {
@@ -264,23 +264,4 @@ function extractTarballName(text: string): string | undefined {
   const filename = /"filename"\s*:\s*"([^"]+\.tgz)"/.exec(text)?.[1];
   if (filename) return filename;
   return text.split(/\r?\n/).map((line) => line.trim()).find((line) => line.endsWith(".tgz"));
-}
-
-function windowsScriptRunner(command: string, args: string[]): { command: string; args: string[] } {
-  if (process.platform !== "win32" || !/\.(cmd|bat)$/i.test(command)) return { command, args };
-  const comspec = process.env.ComSpec ?? "cmd.exe";
-  return { command: comspec, args: ["/d", "/c", "call", command, ...args] };
-}
-
-function resolveWindowsCommand(command: string): string {
-  if (process.platform !== "win32") return command;
-  if (command === "node") return process.execPath;
-  const extensions = path.extname(command) ? [""] : [".cmd", ".exe", ".bat", ""];
-  for (const entry of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
-    for (const extension of extensions) {
-      const candidate = path.resolve(entry, `${command}${extension}`);
-      if (existsSync(candidate)) return candidate;
-    }
-  }
-  return command;
 }
