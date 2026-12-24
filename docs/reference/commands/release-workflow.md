@@ -132,6 +132,27 @@ npm run release:publish -- X.Y.Z
 Remove-Item Env:NPM_CONFIG_OTP
 ```
 
+## Trusted publishing (prepared, not active)
+
+`.github/workflows/npm-publish.yml` publishes without a token. It takes the tarball that Release Provenance built for a tag, verifies its GitHub attestation and publishes those bytes; npm then adds provenance by itself. It does nothing until the owner configures it once:
+
+1. On npmjs.com, open the settings of `soturail` and add a trusted publisher: GitHub Actions, organization or user `Soturine`, repository `soturail`, workflow `npm-publish.yml`, environment `npm`.
+2. On GitHub, create the environment `npm` and add yourself as a required reviewer, so that nothing is published without an approval.
+3. Publish the next version within two days, because an unused configuration expires: push the tag, wait for Release Provenance, then run `gh workflow run npm-publish.yml --ref vX.Y.Z`.
+4. After it works, choose "Require two-factor authentication and disallow tokens" for the package on npmjs.com.
+
+The verification step was tested on the v1.7.1 artifact: it accepts the right tag and refuses another tag or a changed file. The complete workflow has not run. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers), checked on 2026-12-24.
+
+## Protecting `main` (recommended, not active)
+
+`main` has no rules today. For a project with one maintainer, a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) with these settings protects history without blocking the owner:
+
+- block force pushes and deletion;
+- require a pull request with zero approvals;
+- require the checks `Node 22` and `Node 24` on the three systems, `codeql` and `dependency-audit`;
+- add the repository admin to the bypass list, for emergencies;
+- a second ruleset for tags `v*` that blocks updates and deletion.
+
 ## Full
 
 ```bash

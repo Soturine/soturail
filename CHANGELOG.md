@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `soturail deps docs` supports Python: declared, locked and installed version, and the documents in the installed package. It reads the project's virtual environment as text and never starts Python. `--ecosystem` chooses when a project has both.
+- `soturail deps docs` reads the locked version from pnpm, Yarn (1 and later) and Bun lockfiles. It used to report it as unknown.
+- The Claude Code hooks ask once for a check when code changed and nothing was executed after that. Optional; no benefit has been measured yet ([limits](docs/hooks/claude.md)).
+
+### Changed
+
+- The optional native reducers run only with `--native` or `--engine native`.
+- The npm package no longer contains audits, roadmaps, ecosystem research and old release notes. They stay in the repository.
+
+### Security
+
+- The release workflow signs in a separate job. Before, dependencies and tests ran with permission to create attestations. Its actions are pinned by digest.
+- The summary printed by `soturail run` is redacted. In 1.7.1 and earlier, a secret in a line that the summary kept was shown, although the full output was redacted.
+- The Claude Code guard hook works in projects with `"type": "module"`, where it failed on every call and blocked nothing. It also refuses `git push` and `sudo` at the start of a command, and no longer refuses a harmless command because of its description.
+- `soturail read`, `soturail format` and their MCP tools mask probable secrets in files and say how many. The Skills already promised this; the commands did not do it. One redactor replaces four that covered different formats, and it now also recognizes AWS keys, JWTs, fine-grained GitHub tokens and secrets in JSON.
+- Commands that install files refuse a link that leaves the project. A cloned repository with `.claude` linked to the user's own configuration turned `hooks install claude` into a change for every project. The same check covers `agents install`, `init --with-docs`, `release notes` and `.soturail/`. If you linked `.soturail/` or a directory in it to another place, replace the link with a real directory.
+
+### Fixed
+
+- Looking for secrets in a very long log line took time that grew with the square of its length: a 200 KB line of one kind took 10 s, now 1.5 s.
+- `agents install` never replaces a backup. Running it twice lost the original `AGENTS.md` or other instruction file. `agents uninstall` keeps a copy of a file that was edited after the installation.
+- `hooks install` stops when it cannot create a backup. For prompt-only hosts it used to replace the file.
+- `soturail run` summaries no longer lose failures. The old reducers picked lines by keyword and dropped the rest without saying so: with `node --test` the name of the failing test and the received value disappeared, and `git log` became "none detected". One excerpt replaces the four reducers: start, end and every failure with its context, in order, and each gap says how many lines it hides.
+- `run --summary-only` shows the result again when the output repeats an earlier run, instead of pointing to a `raw_id` that the agent may not have.
+- `hooks install claude` stops without changes when `.claude/settings.json` cannot be parsed. It used to replace the file. The first backup is no longer overwritten by later installs.
+- `hooks uninstall` removes what was installed and keeps later edits by the user. For Claude it removed nothing.
+
 ## [1.7.1] - 2026-12-24
 
 First 1.7 release on npm. The product code is the same as in the v1.7.0 tag.

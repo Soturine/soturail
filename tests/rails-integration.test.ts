@@ -52,19 +52,19 @@ describe("hooks", () => {
     const dryRun = await installHooks("claude", { dryRun: true }, root);
     const newShapeDryRun = await installHooks("claude", { dryRun: true, mode: "safe-hooks" }, root);
     expect(dryRun).toContain("Would write .claude/settings.json");
-    expect(dryRun).toContain("Would write .claude/hooks/soturail-pre-tool-use.js");
+    expect(dryRun).toContain("Would write .claude/hooks/soturail.cjs");
     expect(newShapeDryRun).toContain("--mode safe-hooks");
 
     const installed = await installHooks("claude", {}, root);
     const exported = await exportHook("claude", root);
-    const hook = await fs.readFile(path.join(root, ".claude", "hooks", "soturail-pre-tool-use.js"), "utf8");
+    const hook = await fs.readFile(path.join(root, ".claude", "hooks", "soturail.cjs"), "utf8");
     const backup = await fs.readFile(path.join(root, ".claude", "settings.json.soturail.bak"), "utf8");
 
-    expect(installed).toContain("Claude hook template is conservative");
+    expect(installed).toContain("Review .claude/settings.json");
     expect(exported).toContain(".soturail/exports/hooks/claude.md");
     expect(backup).toContain("existing");
     expect(hook).toContain("git push");
-    expect(hook).toContain("SotuRail blocked a destructive Claude shell command");
+    expect(hook).toContain("SotuRail blocked this command");
   });
 });
 

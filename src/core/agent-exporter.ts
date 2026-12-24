@@ -19,7 +19,7 @@ import {
   payloadRecommendationsFor,
   renderAgentStatus
 } from "./agent-runtime.js";
-import { WorkspaceGuard } from "./workspace-guard.js";
+import { assertStaysInProject, WorkspaceGuard } from "./workspace-guard.js";
 
 export interface AgentExportResult {
   written: string[];
@@ -134,9 +134,16 @@ export async function uninstallAgent(agentValue: string, options: { dryRun?: boo
       const filePath = path.resolve(root, target.path);
       const backup = `${filePath}.soturail.bak`;
       const relative = relativeToRoot(root, filePath);
+      await assertStaysInProject(filePath, root);
       if (await pathExists(backup)) {
+        // The installed file may have been edited since. Restoring must not lose that.
+        const edited = await unsavedCopy(filePath, target.content);
+        if (edited) lines.push(`${options.dryRun ? "Would keep" : "Kept"} the current ${relative} as ${path.basename(edited)}`);
         lines.push(`${options.dryRun ? "Would restore" : "Restored"} ${relative} from ${relative}.soturail.bak`);
-        if (!options.dryRun) await fs.copyFile(backup, filePath);
+        if (!options.dryRun) {
+          if (edited) await fs.copyFile(filePath, edited);
+          await fs.copyFile(backup, filePath);
+        }
       } else {
         lines.push(`No backup found for ${relative}; file left unchanged`);
       }
@@ -551,9 +558,12 @@ function claudeSafeHooks(): string {
   return [
     "# SotuRail Claude Safe Hooks",
     "",
-    "Review this template before enabling it in Claude Code.",
+    "Preview and install with:",
     "",
-    "The hook should block destructive shell patterns, warn about `git push`, and suggest `soturail run` for tests/builds/logs.",
+    "    soturail hooks install claude --dry-run",
+    "    soturail hooks install claude",
+    "",
+    "The hook blocks destructive shell commands, `sudo` and `git push`. When code changed after the last command that executed code, it asks the agent once to run a check before finishing.",
     "",
     "Do not enable arbitrary shell execution through MCP."
   ].join("\n") + "\n";
@@ -712,6 +722,24 @@ function deepAgentFiles(agent: "deepagents" | "deepagents-js", contextPayload: s
   ];
 }
 
+/**
+ * Where to save a file before it is replaced: the first free backup name, so that an earlier backup
+ * is never lost. Null when there is nothing to save: no file, the content SotuRail writes, or content
+ * that a backup already has.
+ */
+async function unsavedCopy(filePath: string, generated: string): Promise<string | null> {
+  const current = await fs.readFile(filePath, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (current === null || current === generated) return null;
+  for (let index = 1; ; index += 1) {
+    const candidate = `${filePath}.soturail.bak${index === 1 ? "" : `.${index}`}`;
+    if (!await pathExists(candidate)) return candidate;
+    if (await fs.readFile(candidate, "utf8") === current) return null;
+  }
+}
+
 async function writePlannedFile(
   filePath: string,
   content: string,
@@ -719,16 +747,17 @@ async function writePlannedFile(
   options: { dryRun: boolean; backup: boolean }
 ): Promise<string[]> {
   const relative = relativeToRoot(root, filePath).replace(/\\/g, "/");
-  const existsAlready = await pathExists(filePath);
+  await assertStaysInProject(filePath, root);
   const lines = [`${options.dryRun ? "Would write" : "Write"} ${relative}`];
-  if (existsAlready && options.backup) {
-    lines.push(`${options.dryRun ? "Would create" : "Create"} backup ${relative}.soturail.bak`);
+  const backup = options.backup ? await unsavedCopy(filePath, content) : null;
+  if (backup) {
+    lines.push(`${options.dryRun ? "Would create" : "Create"} backup ${path.posix.join(path.posix.dirname(relative), path.basename(backup))}`);
   } else if (options.backup) {
     lines.push(`Backup: none needed for ${relative}`);
   }
   if (!options.dryRun) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
-    if (existsAlready && options.backup) await fs.copyFile(filePath, `${filePath}.soturail.bak`);
+    if (backup) await fs.copyFile(filePath, backup);
     await fs.writeFile(filePath, content, "utf8");
   }
   return lines;

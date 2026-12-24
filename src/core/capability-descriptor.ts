@@ -239,12 +239,12 @@ const V2_EXTENSIONS: Extension[] = [
   },
   {
     id: "dependency.docs", maturity: "experimental", cli: "deps docs <package>", output: "soturail.dependency-docs.v1", read: "project", write: "none", scope: "none", semanticKey: "dependency_docs",
-    display: { en: { title: "Version-matched dependency docs", summary: "Compare declared, locked and installed versions of an npm package and list the documents shipped with it." }, "pt-BR": { title: "Docs de dependência por versão", summary: "Compara as versões declarada, travada e instalada de um pacote npm e lista os documentos que vieram com ele." } },
-    inputs: [{ name: "package", type: "npm-package-name", required: true }],
+    display: { en: { title: "Version-matched dependency docs", summary: "Compare declared, locked and installed versions of an npm or Python package and list the documents shipped with it." }, "pt-BR": { title: "Docs de dependência por versão", summary: "Compara as versões declarada, travada e instalada de um pacote npm ou Python e lista os documentos que vieram com ele." } },
+    inputs: [{ name: "package", type: "package-name", required: true }],
     trust: { producesObservedFacts: true },
     providers: { class: "dependency-docs", candidates: [{ id: "installed-package", kind: "native", status: "implemented" }, { id: "official-docs", kind: "optional", status: "planned" }], fallback: "semantic-worker" },
     availability: "degraded",
-    limitations: ["npm packages only, and only what the package ships; online documentation is not fetched. When it does not answer the question, the agent cites the upstream source and version it used."]
+    limitations: ["npm and Python packages only, and only what the package ships; online documentation is not fetched. When it does not answer the question, the agent cites the upstream source and version it used."]
   },
   {
     id: "structural.impact", maturity: "planned", cli: null, output: "soturail.impact.v1", read: "workspace", write: "none", scope: "none", semanticKey: "structural_impact",

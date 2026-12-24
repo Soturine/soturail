@@ -115,9 +115,10 @@ export async function executeRunCommand(
     ? await runNativePath(commandParts, log, runnerOptions, root)
     : await runTypeScriptPath(command, log.stream, runnerOptions, root);
   const outputHash = sha256Text(result.rawText);
-  const previous = await dedupe.findReusable(outputHash, result.exitCode);
+  // A reference to an earlier run tells an agent nothing unless it still has that run in context.
+  const previous = options.summaryOnly ? undefined : await dedupe.findReusable(outputHash, result.exitCode);
   const similarMode = options.similarDedupe ?? config.dedupe.similar_dedupe;
-  const blockDedupe = !previous && config.dedupe.enabled
+  const blockDedupe = !previous && !options.summaryOnly && config.dedupe.enabled
     ? await applyBlockDedupe(result.rawText, dedupe, {
         rawId: log.rawId,
         blockMinLines: config.dedupe.blockMinLines,
@@ -135,6 +136,8 @@ export async function executeRunCommand(
         engine: "ts" as const
       }
     : await compressOutputWithEngine(command, reducibleText, log.rawId, nativeInfo.available ? requestedEngine : "ts", root);
+  // The summary is what reaches the agent's context; the raw log stays local.
+  compression.summary = redactText(compression.summary).text;
   const fingerprint = await createWorkspaceFingerprint(root);
   const workspaceMoved = before.fingerprint !== fingerprint.fingerprint;
   const probableSecrets = redactText(result.rawText).redactions.length > 0;

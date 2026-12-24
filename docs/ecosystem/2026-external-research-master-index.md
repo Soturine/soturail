@@ -211,6 +211,89 @@ Verdicts: `OBSERVED` (read primary docs/code), `BENCHMARKED`, `ADOPT`, `ADAPT`, 
 | 2026-10-04 | [Gemini CLI skills docs](https://geminicli.com/docs/cli/skills/) | workspace skills at `.gemini/skills` or `.agents/skills` alias (alias takes precedence) | OBSERVED | host adapter projection (CP5) |
 | 2026-10-04 | Kimi and other hosts | no primary documentation of native Agent Skills loading was verified | — | generic portable fallback only |
 
+## Review of 2026-12-24
+
+Versions, dates, licenses and archive status come from the GitHub API on this day. Behavior was checked only where the text says so or links a source; the other decisions rest on scope. Nothing here was installed or measured against SotuRail, so no row is a claim that one is better.
+
+Two studies matter more than any tool. [Gloaguen et al.](https://arxiv.org/abs/2602.11988) (revised 2026-09-29) found that repository context files do not generally improve task success and raise cost by more than 20%; instructions are followed, but overviews do not help. [Lulla et al.](https://arxiv.org/abs/2601.20404) measured shorter runs and 17% fewer output tokens with `AGENTS.md` on 124 pull requests, without a change in completion. Both agree with our pilot on success. Decision: keep instructions short, state only what an agent cannot find out, and do not push it to use SotuRail.
+
+### Coding agents (hosts)
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [Claude Code](https://github.com/anthropics/claude-code) | 2.1.358, 2026-12-24 | proprietary | Supported host. Selects a Skill only by its description, and shortens the list when it exceeds [1% of the context window](https://code.claude.com/docs/en/skills). Hooks run without the model choosing them, so they are the reliable integration. |
+| [Codex](https://github.com/openai/codex) | 0.180.0, 2026-12-23 | Apache-2.0 | Supported host. The only one that uses SotuRail by itself in our runs. |
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli) | 0.74.1, 2026-12-17 | Apache-2.0 | Export and adapter; not run in a real host. |
+| Cursor, Antigravity | closed source, not checked | — | Export only; not run. |
+| [OpenCode](https://github.com/anomalyco/opencode) | 2.6.7, 2026-12-22 | MIT | Generic export. |
+| [GitHub Copilot CLI](https://github.com/github/copilot-cli) | 1.0.129, 2026-12-18 | see repository | No adapter; reads `AGENTS.md`-style files. Add when a user asks. |
+| [OpenHands](https://github.com/OpenHands/OpenHands) | 1.60.0, 2026-12-24 | MIT | Another agent runtime; not integrated. |
+| [SWE-agent](https://github.com/SWE-agent/SWE-agent) | 1.1.0, 2025-05-22 | MIT | Research reference. |
+| [Aider](https://github.com/Aider-AI/aider) | 0.86.0, 2025-08-09 | Apache-2.0 | Last commit May 2026. Repository map idea already absorbed. |
+| [Continue, Cline](https://github.com/continuedev/continue) | 2.0.0, 2026-06-19 (Continue); 4.1.30, 2026-12-16 (Cline) | Apache-2.0 | Generic export; no request for an adapter. |
+| [Roo Code](https://github.com/RooCodeInc/Roo-Code) | 3.54.0, 2026-05-15 | Apache-2.0 | **Archived.** Do not add an adapter. |
+
+### Interchange
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [Agent Skills](https://github.com/agentskills/agentskills) | no releases; changed 2026-11-04 | Apache-2.0 | Adopted. The limits we validate match the current specification. |
+| [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol) | 2026-07-28 | see repository | Adopted. The [new version](https://modelcontextprotocol.io/specification/2026-07-28/changelog) has no handshake; our server answers it and the older one (tested over stdio). |
+| [OpenTelemetry GenAI](https://github.com/open-telemetry/semantic-conventions-genai) | 0.1.0, 2026-11-21 | Apache-2.0 | Now a separate repository at 0.x. Too early to export; no consumer. |
+| [OpenInference](https://github.com/Arize-ai/openinference) | active | Apache-2.0 | Same. |
+
+### Agent frameworks
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [LangGraph, Deep Agents](https://github.com/langchain-ai/deepagents) | 1.3.6 and 0.7.56, December 2026 | MIT | Runtimes. SotuRail is used by an agent, it does not run one. |
+| [PydanticAI](https://github.com/pydantic/pydantic-ai) | 2.84.0, 2026-12-22 | MIT | Same. |
+| [AutoGen](https://github.com/microsoft/autogen) | 0.7.5, 2025-09-30 | CC-BY-4.0 (docs) | **Archived**; Microsoft continues with Agent Framework. |
+| [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) | 1.29.0, 2026-12-18 | MIT | Same as LangGraph. |
+| [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) | 0.30.0, 2026-12-24 | MIT | Same. |
+| [Semantic Kernel](https://github.com/microsoft/semantic-kernel) | 1.48.0, 2026-12-08 | MIT | Same. |
+| [DSPy](https://github.com/stanfordnlp/dspy) | 3.5.1, 2026-12-18 | MIT | Prompt optimization; needs a model in the loop. Rejected for the core. |
+
+### Specification and workflow
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | 2.4.2, 2026-12-21 | MIT | Ahead of `soturail spec` as a specification workflow. Do not expand ours; a Change Contract can cite its files. |
+| [Spec Kit](https://github.com/github/spec-kit) | 1.5.1, 2026-12-15 | MIT | Same. |
+| [BMAD](https://github.com/bmad-code-org/BMAD-METHOD) | 7.3.0, 2026-12-23 | see repository | Fixed methodology; contrary to proportional process. |
+| [Superpowers](https://github.com/obra/superpowers) | 7.1.0, 2026-12-12 | MIT | Skills for process. Complements ours; no dependency. |
+| [Task Master](https://github.com/eyaltoledano/claude-task-master) | 0.43.1, 2026-03-31 | see repository | Task lists; hosts have their own. |
+| [Beads](https://github.com/gastownhall/beads) | 1.4.2, 2026-12-21 | MIT | Issue memory for agents; outside the scope. |
+
+### Context and code
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [RTK](https://github.com/rtk-ai/rtk) | 1.4.0, 2026-12-16 | Apache-2.0 | Closest to `soturail run`. Its README shows a hook that rewrites commands, so the agent does not have to choose it, failures kept with their assertion, and a way to recall the full output. Ahead in filters and adoption. Ours adds the link between a run and the workspace. No direct comparison was run. |
+| [Context7](https://github.com/upstash/context7) | 4.9.19, 2026-12-22 | MIT | Online documentation. `deps docs` answers offline from the installed version. Possible provider. |
+| [Serena](https://github.com/oraios/serena) | 2.1.0, 2026-10-19 | see repository | Symbols through language servers. First candidate for `StructuralProvider` if its gate passes. |
+| [Repomix](https://github.com/yamadashy/repomix) | 1.19.0, 2026-11-08 | MIT | Packs a repository; contrary to selecting context. |
+
+### Evaluation
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [Inspect AI](https://github.com/UKGovernmentBEIS/inspect_ai) | 0.3.298, 2026-12-16 | MIT | Best candidate if our harness has to grow. Today it is small and has oracle controls, so no change. |
+| [Promptfoo, DeepEval](https://github.com/promptfoo/promptfoo) | 0.128.0, 2026-12-13 and 4.2.4, 2026-09-22 | MIT, Apache-2.0 | For prompts and model output, not changes in a repository. |
+| [Phoenix, Langfuse, Braintrust](https://github.com/langfuse/langfuse) | active (Braintrust closed, not checked) | see repository | Hosted or server observability; contrary to local first. |
+| [SWE-bench](https://github.com/SWE-bench/SWE-bench) | no releases; changed 2026-09-18 | MIT | Larger tasks for the next experiment; high model cost. |
+| [Terminal-Bench](https://github.com/harbor-framework/terminal-bench-1) | no releases; changed 2026-07-11 | Apache-2.0 | Moved to the Harbor project. Same use. |
+
+### Supply chain and policy
+
+| Reference | Version and date | License | Relevance and decision |
+|---|---|---|---|
+| [SLSA, in-toto](https://github.com/slsa-framework/slsa) | attestation 1.2.0, 2026-03-18 | see repository | Used through GitHub attestations. Led to separating the signing job. |
+| [Sigstore](https://github.com/sigstore/cosign) | 3.1.7, 2026-12-17 | Apache-2.0 | Used through GitHub attestations. Local receipts are not signed; see the threat model. |
+| [OPA, Cedar](https://github.com/open-policy-agent/opa) | 1.23.3 and 4.16.0, December 2026 | Apache-2.0 | Policy engines. The present rules fit in code; an engine would add weight. |
+| [Dagger](https://github.com/dagger/dagger) | 1.0.0, 2026-12-21 | Apache-2.0 | Portable CI; GitHub Actions is enough. |
+| NIST SSDF | SP 800-218, not read again | public | Reference for the release checklist. |
+
 ## Traceability
 
 For current architectural decisions see:

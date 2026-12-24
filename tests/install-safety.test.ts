@@ -1,0 +1,71 @@
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { installHooks, uninstallHooks } from "../src/commands/hooks.js";
+import { runInit } from "../src/commands/init.js";
+import { writeReleaseNotesSkeleton } from "../src/commands/release.js";
+import { installAgent, uninstallAgent } from "../src/core/agent-exporter.js";
+import { ensureWorkspace } from "../src/core/config.js";
+
+let base: string;
+let root: string;
+let outside: string;
+beforeEach(async () => {
+  base = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-install-"));
+  root = path.join(base, "project");
+  outside = path.join(base, "outside");
+  await fs.mkdir(root);
+  await fs.mkdir(outside);
+});
+afterEach(async () => { await fs.rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+
+const link = async (at: string, to = outside) => {
+  await fs.mkdir(path.dirname(path.join(root, at)), { recursive: true });
+  await fs.symlink(to, path.join(root, at), process.platform === "win32" ? "junction" : "dir");
+};
+const read = (file: string) => fs.readFile(path.join(root, file), "utf8");
+
+describe("installing into a project", () => {
+  it.each<[string, string, () => Promise<unknown>]>([
+    ["hooks install", ".claude", () => installHooks("claude", {}, root)],
+    ["hooks install", ".claude/hooks", () => installHooks("claude", {}, root)],
+    ["hooks uninstall", ".claude", () => uninstallHooks("claude", root)],
+    ["agents install", ".cursor", () => installAgent("cursor", {}, root)],
+    ["init --with-docs", "docs", () => runInit(root, { withDocs: true })],
+    ["release notes", "docs", () => writeReleaseNotesSkeleton("9.9.9", root)],
+    ["any command", ".soturail", () => ensureWorkspace(root)],
+    ["any command", ".soturail/raw", () => ensureWorkspace(root)]
+  ])("%s refuses %s when it is a link that leaves the project", async (_name, at, run) => {
+    await link(at);
+    await expect(run()).rejects.toThrow(/link to a location outside the project/);
+    expect(await fs.readdir(outside)).toEqual([]);
+  });
+
+  it("follows a link that stays in the project", async () => {
+    await fs.mkdir(path.join(root, "config", "claude"), { recursive: true });
+    await link(".claude", path.join(root, "config", "claude"));
+    await installHooks("claude", {}, root);
+    expect(await read("config/claude/settings.json")).toContain("soturail.cjs");
+  });
+
+  it("agents install keeps every version the user wrote", async () => {
+    await fs.writeFile(path.join(root, "AGENTS.md"), "original\n");
+    await installAgent("codex", {}, root);
+    await installAgent("codex", {}, root);
+    expect(await read("AGENTS.md.soturail.bak")).toBe("original\n");
+    await fs.writeFile(path.join(root, "AGENTS.md"), "edited later\n");
+    await installAgent("codex", {}, root);
+    expect([await read("AGENTS.md.soturail.bak"), await read("AGENTS.md.soturail.bak.2")]).toEqual(["original\n", "edited later\n"]);
+    await fs.writeFile(path.join(root, "AGENTS.md"), "edited again\n");
+    await uninstallAgent("codex", {}, root);
+    expect([await read("AGENTS.md"), await read("AGENTS.md.soturail.bak.3")]).toEqual(["original\n", "edited again\n"]);
+  });
+
+  it("hooks install leaves the file alone when the backup cannot be created", async () => {
+    await fs.writeFile(path.join(root, "AGENTS.md"), "original\n");
+    await fs.mkdir(path.join(root, "AGENTS.md.soturail.bak"));
+    await expect(installHooks("codex", {}, root)).rejects.toThrow();
+    expect(await read("AGENTS.md")).toBe("original\n");
+  });
+});

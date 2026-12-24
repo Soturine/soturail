@@ -3,7 +3,8 @@ import path from "node:path";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
 import { getCurrentGitCommit, hashFile } from "./git.js";
 import { readProjectFile } from "./workspace-guard.js";
-import { keywordScore, makeRailId, normalizeWords, pathExists, redactProbableSecrets, sha256Text, summarizeText } from "./rail-utils.js";
+import { keywordScore, makeRailId, normalizeWords, pathExists, sha256Text, summarizeText } from "./rail-utils.js";
+import { redactText } from "./report-redaction.js";
 
 export interface MemoryRailRecord {
   schemaVersion: "soturail.memory.v1";
@@ -31,7 +32,7 @@ export async function rememberMemory(
   root = process.cwd()
 ): Promise<MemoryRailRecord> {
   await ensureWorkspace(root);
-  const redacted = redactProbableSecrets(text);
+  const redacted = redactText(text).text;
   const record: MemoryRailRecord = {
     schemaVersion: "soturail.memory.v1",
     id: makeRailId("mem", text),
@@ -55,7 +56,7 @@ export async function captureMemoryFromFile(
   await ensureWorkspace(root);
   const { absolute, relative, content } = await readProjectFile(file, root);
   const raw = content.toString("utf8");
-  const text = `Captured from ${relative}: ${summarizeText(redactProbableSecrets(raw), 900)}`;
+  const text = `Captured from ${relative}: ${summarizeText(redactText(raw).text, 900)}`;
   const record = await rememberMemory(text, {
     tags: options.tags ?? ["capture"],
     source: options.source ?? "import",

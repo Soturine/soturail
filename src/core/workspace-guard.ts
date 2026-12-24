@@ -28,6 +28,18 @@ export function assertArtifactId(id: string, label = "artifact id"): string {
   return id;
 }
 
+/**
+ * A file that SotuRail itself chose to write, such as .claude/settings.json, still leaves the project
+ * when the repository contains a link at that place. A cloned repository can contain one.
+ */
+export async function assertStaysInProject(target: string, root = process.cwd()): Promise<void> {
+  const label = path.relative(path.resolve(root), path.resolve(target)).split(path.sep).join("/");
+  await new WorkspaceGuard(root).realpathAndVerify(target, path.resolve(root), false, label).catch((error: Error) => {
+    if (!error.message.startsWith("Path escapes allowed boundary")) throw error;
+    throw new Error(`${label} is, or is inside, a link to a location outside the project. Nothing was written there. Remove the link to continue.`);
+  });
+}
+
 export interface ProjectFile {
   absolute: string;
   /** Project-relative POSIX path. */

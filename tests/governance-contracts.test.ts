@@ -121,7 +121,11 @@ describe("control-plane documentation drift", () => {
     expect(packageJson).toMatchObject({ version: "1.7.1", engines: { node: ">=22" } });
     expect(readme).toContain("agent-native engineering control plane");
     expect(readme).toContain("AI understands.");
-    expect(architecture).toContain("SotuRail v1.6");
+    // Pages without a version in their name must not present an old release as the present one.
+    for (const page of ["docs/README.md", "docs/architecture/architecture.md", "docs/getting-started/quickstart.md", "ROADMAP.md"]) {
+      expect(await fs.readFile(path.join(root, page), "utf8"), page).not.toMatch(/SotuRail v\d+\.\d+(?:\.\d+)? (?:is|documentation)\b/);
+    }
+    expect(architecture).toContain("local-first engineering control plane");
     expect(mcp).toContain("2026-07-28");
     expect(`${mcp}\n${security}`).not.toMatch(/allow_raw=true/);
     expect(release).toContain("SotuRail v1.7.1");

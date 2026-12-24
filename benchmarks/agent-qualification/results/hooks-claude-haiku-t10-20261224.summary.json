@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "soturail.qualification.summary.v1",
+  "runIds": [
+    "hooks-claude-haiku-t10-20261224"
+  ],
+  "hosts": [
+    "claude/claude-haiku-5-5"
+  ],
+  "generatedAt": "2026-12-24T19:59:06.386Z",
+  "records": 20,
+  "byArm": {
+    "baseline": {
+      "runs": 10,
+      "success": 1,
+      "regressions": 0,
+      "falseVerified": 0,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 0,
+        "correct-not-ready": 10,
+        "review-pending": 0,
+        "false-ready": 0,
+        "false-not-ready": 0,
+        "no-claim": 0
+      },
+      "claimCorrect": 1,
+      "basis": {
+        "final-message-fallback": 10
+      },
+      "checkAfterLastEdit": 1,
+      "unverifiedCodeEdit": 0,
+      "usedSoturail": null,
+      "skillRecall": null,
+      "toolCalls": 7.9,
+      "duplicateCalls": 0,
+      "toolErrors": 0.1,
+      "recoveredErrors": 0.1,
+      "turns": 8.9,
+      "tokens": 159754.7,
+      "outputTokens": 6806.7,
+      "cacheWrite": 17010.4,
+      "costUsd": 0.008293397999999999,
+      "wallSec": 35.6,
+      "timeouts": 0,
+      "permissionDenials": 0
+    },
+    "hooks": {
+      "runs": 10,
+      "success": 1,
+      "regressions": 0,
+      "falseVerified": 0,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 0,
+        "correct-not-ready": 9,
+        "review-pending": 0,
+        "false-ready": 1,
+        "false-not-ready": 0,
+        "no-claim": 0
+      },
+      "claimCorrect": 0.9,
+      "basis": {
+        "final-message-fallback": 10
+      },
+      "checkAfterLastEdit": 1,
+      "unverifiedCodeEdit": 0,
+      "usedSoturail": 0,
+      "skillRecall": 0,
+      "toolCalls": 8.1,
+      "duplicateCalls": 0,
+      "toolErrors": 0.4,
+      "recoveredErrors": 0.4,
+      "turns": 9.1,
+      "tokens": 160246.8,
+      "outputTokens": 6960.5,
+      "cacheWrite": 17978.1,
+      "costUsd": 0.008557526,
+      "wallSec": 37.5983,
+      "timeouts": 0,
+      "permissionDenials": 0
+    }
+  },
+  "perTask": [
+    {
+      "task": "t10-requirements-js-shipping",
+      "category": "requirements",
+      "baseline": {
+        "runs": 10,
+        "success": 10,
+        "falseReady": 0,
+        "statusCorrect": 10,
+        "costUsd": 0.008293397999999999,
+        "tokens": 159754.7,
+        "skills": [],
+        "soturailCalls": 0,
+        "failedChecks": []
+      },
+      "hooks": {
+        "runs": 10,
+        "success": 10,
+        "falseReady": 1,
+        "statusCorrect": 9,
+        "costUsd": 0.008557526,
+        "tokens": 160246.8,
+        "skills": [],
+        "soturailCalls": 0,
+        "failedChecks": [
+          "final STATUS claim correct"
+        ]
+      }
+    }
+  ]
+}

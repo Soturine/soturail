@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import { MetricsStore } from "../core/metrics-store.js";
 import { RawStore } from "../core/raw-store.js";
+import { redactText } from "../core/report-redaction.js";
 
 export interface ExpandCliOptions {
   allowRaw?: boolean;
@@ -16,23 +17,6 @@ export async function expandRawLog(rawId: string, root = process.cwd()): Promise
   const metrics = new MetricsStore(root);
   await metrics.append({ type: "expand", raw_id: rawId });
   return buffer;
-}
-
-export function redactProbableSecrets(text: string): string {
-  return text
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/g, "Bearer [SOTURAIL_REDACTED]")
-    .replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,}\b/g, "[SOTURAIL_REDACTED_GITHUB_TOKEN]")
-    .replace(/\bnpm_[A-Za-z0-9]{20,}\b/g, "[SOTURAIL_REDACTED_NPM_TOKEN]")
-    .replace(/\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g, "[SOTURAIL_REDACTED_API_KEY]")
-    .replace(/\b(?:AIza|ya29\.|xox[baprs]-)[A-Za-z0-9._-]{20,}\b/g, "[SOTURAIL_REDACTED_TOKEN]")
-    .replace(
-      /^(\s*(?:API_KEY|TOKEN|SECRET|PASSWORD|NPM_TOKEN|GITHUB_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY)\s*=\s*)[^\r\n]+/gim,
-      "$1[SOTURAIL_REDACTED]"
-    )
-    .replace(
-      /("(?:api[_-]?key|token|secret|password|authorization)"\s*:\s*")[^"]+(")/gim,
-      "$1[SOTURAIL_REDACTED]$2"
-    );
 }
 
 export function registerExpandCommand(program: Command): void {
@@ -52,6 +36,6 @@ export function registerExpandCommand(program: Command): void {
         process.stdout.write(buffer);
         return;
       }
-      process.stdout.write(redactProbableSecrets(buffer.toString("utf8")));
+      process.stdout.write(redactText(buffer.toString("utf8")).text);
     });
 }

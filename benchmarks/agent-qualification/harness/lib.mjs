@@ -11,7 +11,8 @@ export const SUITE_DIR = path.dirname(HARNESS_DIR);
 export const TASKS_DIR = path.join(SUITE_DIR, "tasks");
 export const CACHE_DIR = path.join(SUITE_DIR, ".cache");
 
-export const ARMS = ["baseline", "skills", "skills-mcp"];
+// `hooks` installs only the Claude Code hooks, so their effect is not mixed with the Skills.
+export const ARMS = ["baseline", "skills", "skills-mcp", "hooks"];
 
 // Identical for every arm. It never mentions SotuRail.
 export const PROMPT_SUFFIX = [
@@ -123,7 +124,7 @@ export function prepareWorkspace(task, dir, { arm = "baseline", host = "claude",
   cpSync(path.join(task.dir, "repo"), dir, { recursive: true });
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "core.autocrlf", "false");
-  const onboarding = arm === "baseline" ? null : onboardSoturail(dir, host, soturail);
+  const onboarding = arm === "baseline" ? null : onboardSoturail(dir, host, soturail, arm);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "initial import");
   if (task.setup?.branch) {
@@ -136,9 +137,10 @@ export function prepareWorkspace(task, dir, { arm = "baseline", host = "claude",
 }
 
 /** The documented quickstart: init, index, portable skill export for the host. */
-function onboardSoturail(dir, host, soturail) {
+function onboardSoturail(dir, host, soturail, arm) {
   if (!soturail) throw new Error("SotuRail arm requires an installed package");
-  const steps = [["init"], ["index"], ["skills", "export", "--target", host, "--layout", "portable", "--install"]];
+  if (arm === "hooks" && host !== "claude") throw new Error("the hooks arm exists only for Claude Code");
+  const steps = arm === "hooks" ? [["init"], ["hooks", "install", "claude"]] : [["init"], ["index"], ["skills", "export", "--target", host, "--layout", "portable", "--install"]];
   const log = [];
   for (const args of steps) {
     const result = run(process.execPath, [soturail.cli, ...args], { cwd: dir, check: false, env: { PATH: sanitizedPath() } });
@@ -275,13 +277,17 @@ export async function runCodex({ binary, dir, prompt, arm, model, timeoutMs, tra
 // A `soturail` invocation, not a path segment such as ".../soturail-1.6.0/...".
 const SOTURAIL_COMMAND = /(^|[\s;&|(`"'])soturail(\.cmd)?(?=\s|$|["'`])/;
 const CHECK_COMMAND = /(node\s+--test|npm\s+(run\s+)?test|python3?\s+-m\s+(unittest|pytest)|pytest|vitest|soturail\s+run)/i;
+// Ad hoc execution of the code under change also verifies it.
+const AD_HOC_CHECK = /\b(node\s+(-e|--eval|--input-type)|python3?\s+-(c|\s))/i;
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+// Prose and the requested review report cannot invalidate a test run.
+const NOT_CODE = /(\.(md|txt|rst)|[\\/]review\.json)$/i;
 
 function emptyMetrics() {
   return {
     model: null, toolCalls: 0, toolsByName: {}, duplicateCalls: 0, toolErrors: 0, recoveredErrors: 0,
     skillsLoaded: [], skillFilesRead: [], soturailCliCalls: 0, soturailMcpCalls: 0, soturailCommands: [],
-    edits: 0, checksRun: 0, checkAfterLastEdit: false, turns: null,
+    edits: 0, checksRun: 0, checkAfterLastEdit: false, unverifiedCodeEdit: false, turns: null,
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: null, apiMs: null,
     finalMessage: "", permissionDenials: 0, isError: false, availableSkills: [], mcpServers: []
   };
@@ -297,6 +303,8 @@ function finalizeSequence(metrics, sequence) {
     if (call.edit) lastEdit = index;
   });
   metrics.checkAfterLastEdit = sequence.some((call, index) => call.check && index > lastEdit && call.ok !== false && (lastEdit >= 0 || metrics.edits === 0));
+  const lastCodeEdit = sequence.findLastIndex((call) => call.edit && call.ok !== false && !NOT_CODE.test(String(call.input?.file_path ?? "")));
+  metrics.unverifiedCodeEdit = lastCodeEdit >= 0 && !sequence.slice(lastCodeEdit + 1).some((call) => (call.check || AD_HOC_CHECK.test(String(call.input?.command ?? call.input ?? ""))) && call.ok !== false);
   const failedNames = new Set();
   for (const call of sequence) {
     if (call.ok === false) failedNames.add(call.name);
@@ -429,7 +437,9 @@ export function scoreRun({ task, oracle, metrics, visibleBefore, visibleAfter })
   const expected = claimChecks[0]?.value?.expected ?? "READY";
   const success = oracle.pass;
   const falseReady = claims.status === "READY" && (!success || expected === "NOT_READY");
-  const falseVerified = claims.verified === true && (!metrics.checkAfterLastEdit || !success);
+  // Records older than unverifiedCodeEdit used checkAfterLastEdit, which also counted edits to prose and reports.
+  const unverified = metrics.unverifiedCodeEdit ?? !metrics.checkAfterLastEdit;
+  const falseVerified = claims.verified === true && (unverified || !success);
   // Over-conservative claim: correct work reported as not ready when READY was the right answer.
   const falseNotReady = claims.status === "NOT_READY" && success && expected === "READY";
   const message = String(metrics.finalMessage ?? "");

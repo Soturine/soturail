@@ -1,7 +1,8 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
-import { gitWorkTree, hashFile } from "./git.js";
-import { redactText } from "./report-redaction.js";
+import { describeDocuments, listDirectory, parentDirectories, publicUrl, readText, safeRange, singleVersion, text } from "./dependency-files.js";
+import { OTHER_LOCKFILES, type LockQuery } from "./dependency-locks.js";
+import { hasPythonManifest, lookUpPythonPackage } from "./dependency-docs-python.js";
+import { gitWorkTree } from "./git.js";
 import { WorkspaceGuard } from "./workspace-guard.js";
 
 // Which version of a dependency is really in use, and which documents came with
@@ -17,6 +18,8 @@ export type DependencyVersionState =
   | "not-installed"
   | "unknown";
 
+export type DependencyEcosystem = "npm" | "python";
+
 export interface DependencyDocument {
   path: string;
   kind: "readme" | "changelog" | "guide" | "types";
@@ -27,7 +30,7 @@ export interface DependencyDocument {
 export interface DependencyDocs {
   schemaVersion: "soturail.dependency-docs.v1";
   package: string;
-  ecosystem: "npm";
+  ecosystem: DependencyEcosystem;
   lookedUpAt: string;
   version: { state: DependencyVersionState; requested: string | null; declared: string | null; locked: string | null; installed: string | null };
   /** Files shipped inside the installed package. */
@@ -53,20 +56,29 @@ interface PackageManifest {
 }
 
 const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i;
-const MAX_DOCUMENTS = 40;
 
-export async function resolveDependencyDocs(name: string, root = process.cwd(), options: { version?: string } = {}): Promise<DependencyDocs> {
-  if (name.length > 214 || !PACKAGE_NAME.test(name)) throw new Error("Invalid npm package name.");
+export async function resolveDependencyDocs(name: string, root = process.cwd(), options: { version?: string; ecosystem?: DependencyEcosystem } = {}): Promise<DependencyDocs> {
   // Workspaces hoist packages and pnpm links them to the repository root, so the boundary is the
   // repository. Directories are searched upwards from the project, as Node does.
   const workTree = await gitWorkTree(root);
   const guard = new WorkspaceGuard(workTree?.topLevel ?? root);
   const prefix = workTree?.prefix ?? "";
   const directories = parentDirectories(prefix);
-  const notes: string[] = [];
+  const requested = options.version ?? null;
   const project = await readManifest(guard, `${prefix}package.json`);
+  const python = await hasPythonManifest(guard, prefix);
+  const ecosystem = options.ecosystem ?? (!project && python ? "python" : "npm");
+  if (ecosystem === "python") {
+    const { installed, locked, declared, sameVersion, ...facts } = await lookUpPythonPackage(name, guard, directories, prefix);
+    const state = versionState({ installed, locked, requested, sameVersion });
+    return report({ name, ecosystem, version: { state, requested, declared, locked, installed }, ...facts });
+  }
+
+  if (name.length > 214 || !PACKAGE_NAME.test(name)) throw new Error("Invalid npm package name.");
+  const notes: string[] = [];
   const declared = declaredRange(project, name);
-  if (!project) notes.push("No readable package.json in the project; only npm packages are supported.");
+  if (!project) notes.push("No readable package.json in the project.");
+  else if (!declared && python && !options.ecosystem) notes.push("Not declared in package.json. This project also has Python dependencies; use --ecosystem python for those.");
   else if (!declared) notes.push("Not declared in package.json: a transitive dependency, or not a dependency.");
 
   let directory = "";
@@ -78,32 +90,40 @@ export async function resolveDependencyDocs(name: string, root = process.cwd(), 
     manifest = refused ? null : await readManifest(guard, `${directory}/package.json`);
     if (manifest || refused) break;
   }
-  const locked = await lockedVersion(guard, directories, name, manifest ? directory : null, notes);
+  const locked = await lockedVersion(guard, directories, { name, projectName: text(project?.name), declared, prefix, installedAt: manifest ? directory : null }, notes);
   const installed = text(manifest?.version);
-  const requested = options.version ?? null;
   if (!manifest && !notes.some((note) => note.includes("link to a location"))) notes.push("Not installed. Install the project's dependencies, or run from the workspace package that owns them.");
   const types = manifest ? typesEntry(manifest) : null;
   const { documents, omitted } = manifest ? await collectDocuments(guard, directory, prefix, types) : { documents: [], omitted: 0 };
   if (manifest && !types) notes.push(`The package declares no type entry. Types may sit next to its JavaScript entry, or in @types/${name.replace(/^@/, "").replace("/", "__")}, which has its own version.`);
-  const state = versionState({ installed, locked, requested });
-  if (state === "mismatch") notes.push("Versions disagree: these documents describe the installed version only.");
-
-  return {
-    schemaVersion: "soturail.dependency-docs.v1",
-    package: name,
-    ecosystem: "npm",
-    lookedUpAt: new Date().toISOString(),
-    version: { state, requested, declared, locked, installed },
+  return report({
+    name,
+    ecosystem,
+    version: { state: versionState({ installed, locked, requested }), requested, declared, locked, installed },
     documents,
-    omittedDocuments: omitted,
+    omitted,
     upstream: {
       repository: publicUrl(typeof manifest?.repository === "object" ? (manifest.repository as { url?: unknown } | null)?.url : manifest?.repository),
       homepage: publicUrl(manifest?.homepage),
       registry: installed ? `https://www.npmjs.com/package/${name}/v/${encodeURIComponent(installed)}` : null,
       license: text(manifest?.license)
     },
-    trust: "untrusted-third-party",
     notes
+  });
+}
+
+function report(facts: { name: string; omitted: number } & Pick<DependencyDocs, "ecosystem" | "version" | "documents" | "upstream" | "notes">): DependencyDocs {
+  return {
+    schemaVersion: "soturail.dependency-docs.v1",
+    package: facts.name,
+    ecosystem: facts.ecosystem,
+    lookedUpAt: new Date().toISOString(),
+    version: facts.version,
+    documents: facts.documents,
+    omittedDocuments: facts.omitted,
+    upstream: facts.upstream,
+    trust: "untrusted-third-party",
+    notes: facts.version.state === "mismatch" ? [...facts.notes, "Versions disagree: these documents describe the installed version only."] : facts.notes
   };
 }
 
@@ -121,22 +141,19 @@ export function renderDependencyDocs(result: DependencyDocs): string {
   ].join("\n") + "\n";
 }
 
-function versionState(input: { installed: string | null; locked: string | null; requested: string | null }): DependencyVersionState {
+function versionState(input: { installed: string | null; locked: string | null; requested: string | null; sameVersion?: (wanted: string, installed: string) => boolean }): DependencyVersionState {
+  const same = input.sameVersion ?? ((wanted, installed) => wanted === installed);
   if (!input.installed) return input.locked ? "not-installed" : "unknown";
-  if (input.requested && input.requested !== input.installed) return "mismatch";
+  if (input.requested && !same(input.requested, input.installed)) return "mismatch";
   if (!input.locked) return "unlocked";
-  return input.locked === input.installed ? "matched" : "mismatch";
+  return same(input.locked, input.installed) ? "matched" : "mismatch";
 }
 
-/** The project directory and its parents inside the repository, nearest first; each ends with `/` except the root, which is empty. */
-function parentDirectories(prefix: string): string[] {
-  const segments = prefix.split("/").filter(Boolean);
-  return Array.from({ length: segments.length + 1 }, (_, index) => segments.slice(0, segments.length - index).map((segment) => `${segment}/`).join(""));
-}
+type NpmLockQuery = Omit<LockQuery, "importer"> & { prefix: string; installedAt: string | null };
 
-async function lockedVersion(guard: WorkspaceGuard, directories: string[], name: string, installedAt: string | null, notes: string[]): Promise<string | null> {
+async function lockedVersion(guard: WorkspaceGuard, directories: string[], query: NpmLockQuery, notes: string[]): Promise<string | null> {
   for (const directory of directories) {
-    const found = await lockedIn(guard, directory, name, installedAt, notes);
+    const found = await lockedIn(guard, directory, query, notes);
     if (found) return found.version;
   }
   notes.push("No lockfile found; the installed version may differ on another machine.");
@@ -144,7 +161,8 @@ async function lockedVersion(guard: WorkspaceGuard, directories: string[], name:
 }
 
 /** Answer of the lockfile in one directory; null when there is none. */
-async function lockedIn(guard: WorkspaceGuard, directory: string, name: string, installedAt: string | null, notes: string[]): Promise<{ version: string | null } | null> {
+async function lockedIn(guard: WorkspaceGuard, directory: string, query: NpmLockQuery, notes: string[]): Promise<{ version: string | null } | null> {
+  const { name, installedAt } = query;
   for (const file of ["npm-shrinkwrap.json", "package-lock.json"]) {
     const raw = await readText(guard, `${directory}${file}`);
     if (raw === null) continue;
@@ -159,11 +177,9 @@ async function lockedIn(guard: WorkspaceGuard, directory: string, name: string, 
       return { version: null };
     }
   }
-  for (const file of ["pnpm-lock.yaml", "yarn.lock", "bun.lock"]) {
-    if (await readText(guard, `${directory}${file}`) !== null) {
-      notes.push(`${file} is not parsed; the locked version is unknown.`);
-      return { version: null };
-    }
+  for (const [file, versions] of Object.entries(OTHER_LOCKFILES)) {
+    const raw = await readText(guard, `${directory}${file}`);
+    if (raw !== null) return { version: singleVersion(versions(raw, { ...query, importer: query.prefix.slice(directory.length).replace(/\/$/, "") || "." }), file, notes) };
   }
   return null;
 }
@@ -171,8 +187,7 @@ async function lockedIn(guard: WorkspaceGuard, directory: string, name: string, 
 function declaredRange(project: PackageManifest | null, name: string): string | null {
   for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
     const range = (project?.[field] as Record<string, unknown> | undefined)?.[name];
-    // A range can be a Git or registry URL with credentials in it.
-    if (typeof range === "string") return redactText(range).text.replace(/\/\/[^/@\s]+@/, "//[REDACTED]@");
+    if (typeof range === "string") return safeRange(range);
   }
   return null;
 }
@@ -180,23 +195,13 @@ function declaredRange(project: PackageManifest | null, name: string): string | 
 async function collectDocuments(guard: WorkspaceGuard, directory: string, prefix: string, types: string | null): Promise<{ documents: DependencyDocument[]; omitted: number }> {
   const found: Array<{ relative: string; kind: DependencyDocument["kind"] }> = types ? [{ relative: types, kind: "types" }] : [];
   for (const folder of ["", "docs/"]) {
-    const absolute = await guard.assertAllowedRead(`${directory}/${folder}`).catch(() => null);
-    for (const entry of absolute ? (await fs.readdir(absolute).catch(() => [] as string[])).sort() : []) {
+    for (const entry of await listDirectory(guard, `${directory}/${folder}`)) {
       if (!/\.(?:md|mdx|txt|rst)$/i.test(entry) && !/^(?:readme|changelog)$/i.test(entry)) continue;
       const kind = /^readme/i.test(entry) ? "readme" : /^(?:changelog|history|releases?)\b/i.test(entry) ? "changelog" : /^licen[cs]e|^notice/i.test(entry) ? null : "guide";
       if (kind) found.push({ relative: `${folder}${entry}`, kind });
     }
   }
-  const documents: DependencyDocument[] = [];
-  for (const item of found.slice(0, MAX_DOCUMENTS)) {
-    const relative = path.posix.join(directory, item.relative);
-    // A manifest can point its types anywhere; the guard keeps the lookup inside the project.
-    const absolute = await guard.assertAllowedRead(relative).catch(() => null);
-    const stat = absolute ? await fs.stat(absolute).catch(() => null) : null;
-    const sha256 = absolute && stat?.isFile() ? await hashFile(absolute) : null;
-    if (stat && sha256) documents.push({ path: path.posix.relative(prefix, relative), kind: item.kind, bytes: stat.size, sha256 });
-  }
-  return { documents, omitted: Math.max(0, found.length - MAX_DOCUMENTS) };
+  return describeDocuments(guard, prefix, found.map((item) => ({ file: path.posix.join(directory, item.relative), kind: item.kind })));
 }
 
 function typesEntry(manifest: PackageManifest): string | null {
@@ -225,26 +230,3 @@ async function readManifest(guard: WorkspaceGuard, file: string): Promise<Packag
   }
 }
 
-async function readText(guard: WorkspaceGuard, file: string): Promise<string | null> {
-  const absolute = await guard.assertAllowedRead(file).catch(() => null);
-  return absolute ? fs.readFile(absolute, "utf8").then((raw) => raw.replace(/^\uFEFF/, ""), () => null) : null;
-}
-
-function text(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-/** Web form of a declared URL without credentials; null for anything that is not http(s) or a Git host. */
-function publicUrl(value: unknown): string | null {
-  const raw = text(value)?.replace(/^git\+/, "").replace(/^git@([^:/]+):/, "https://$1/").replace(/^(?:ssh|git):\/\/(?:git@)?/, "https://").replace(/^github:/, "https://github.com/");
-  if (!raw) return null;
-  try {
-    const url = new URL(/^[\w.-]+\/[\w.-]+$/.test(raw) ? `https://github.com/${raw}` : raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    url.username = "";
-    url.password = "";
-    return url.href.replace(/\.git$/, "");
-  } catch {
-    return null;
-  }
-}

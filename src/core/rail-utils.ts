@@ -78,13 +78,3 @@ export function summarizeText(text: string, maxChars = 500): string {
   return compact.length <= maxChars ? compact : `${compact.slice(0, maxChars - 3).trimEnd()}...`;
 }
 
-export function redactProbableSecrets(text: string): string {
-  return text
-    .replace(/(authorization:\s*bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1[REDACTED]")
-    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/g, "$1[REDACTED]")
-    .replace(/\b(npm_[A-Za-z0-9]{20,})\b/g, "[REDACTED_NPM_TOKEN]")
-    .replace(/\b(gh[pousr]_[A-Za-z0-9_]{20,})\b/g, "[REDACTED_GITHUB_TOKEN]")
-    .replace(/\b(sk-[A-Za-z0-9]{20,})\b/g, "[REDACTED_API_KEY]")
-    .replace(/\b((?:OPENAI|ANTHROPIC|GEMINI|GOOGLE|AWS|NPM|GITHUB)?_?(?:API_)?(?:KEY|TOKEN|SECRET|PASSWORD))\s*=\s*([^\s#]+)/gi, "$1=[REDACTED]")
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]");
-}

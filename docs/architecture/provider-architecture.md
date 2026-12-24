@@ -49,7 +49,7 @@ Provider facts live in Capability Descriptor v2 (`providers.class`, `candidates[
 
 ## Dependency documentation
 
-`dependency.docs` answers from the installed npm package only: which version is in use, and which documents came with it. It is offline and reports what it cannot establish as unknown. An online provider can be added behind the same contract if it returns the source, version and digest of what it found. It must not present another version as the installed one.
+`dependency.docs` answers from the installed npm or Python package only: which version is in use, and which documents came with it. For Python it reads `.venv` or `venv` in the repository as text and never starts Python. Rust, Go, Java, .NET and other ecosystems keep package sources in caches outside the repository, which the path guard does not read, so they are not supported. It is offline and reports what it cannot establish as unknown. An online provider can be added behind the same contract if it returns the source, version and digest of what it found. It must not present another version as the installed one.
 
 ## Semantic routing rule
 

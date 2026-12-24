@@ -4,7 +4,8 @@ import { ensureWorkspace, getWorkspacePaths, loadConfig, readJsonl, relativeToRo
 import { scanRepository, type RepoMapFile } from "./file-scanner.js";
 import type { MemoryRailRecord } from "./memory-rail.js";
 import { RawStore } from "./raw-store.js";
-import { keywordScore, makeRailId, redactProbableSecrets, summarizeText } from "./rail-utils.js";
+import { keywordScore, makeRailId, summarizeText } from "./rail-utils.js";
+import { redactSource, redactText } from "./report-redaction.js";
 import { estimateTokens, tokenEstimateNote } from "./token-estimator.js";
 import { assertArtifactId, readProjectFile } from "./workspace-guard.js";
 
@@ -203,7 +204,8 @@ export async function offloadContext(input: string, root = process.cwd()): Promi
     if (!content) throw new Error(`Could not find local file or raw_id: ${input}`);
     source = `raw_id:${input}`;
   }
-  const text = redactProbableSecrets(content.toString("utf8"));
+  // A log may be masked broadly; a source file has to stay readable.
+  const text = (source.startsWith("raw_id:") ? redactText : redactSource)(content.toString("utf8")).text;
   const id = makeRailId("offload", source);
   const contentPath = path.join(paths.contextOffloadDir, `${id}.txt`);
   await fs.writeFile(contentPath, text, "utf8");
@@ -344,7 +346,7 @@ async function rankFiles(files: RepoMapFile[], query: string, root: string): Pro
     if (score.score <= 0) continue;
     const preview = await fs
       .readFile(path.resolve(root, file.path), "utf8")
-      .then((raw) => summarizeText(redactProbableSecrets(raw), 300))
+      .then((raw) => summarizeText(redactSource(raw).text, 300))
       .catch(() => `${file.language}, ${file.size_bytes} bytes`);
     items.push({
       kind: "file",

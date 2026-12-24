@@ -29,7 +29,7 @@ The TypeScript CLI checks:
 3. `dist/native/soturail-native`
 4. `soturail-native` on PATH
 
-`--engine auto` falls back to TypeScript when native is missing. `--engine native` fails clearly when native is unavailable.
+`--engine auto`, the default, uses the TypeScript excerpt, which declares every omission. The native reducers select lines by keyword and run only when requested. `--engine native` fails clearly when native is unavailable.
 
 ## Build
 
