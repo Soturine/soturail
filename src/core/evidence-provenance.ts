@@ -178,11 +178,12 @@ function latestChecks(records: RawRunRecord[]): RawRunRecord[] {
   return [...latest.values()];
 }
 
-/** A run is evidence only for the workspace it ran against. */
+/** A pass is evidence only for the workspace it ran against; a failure blocks until the command passes again. */
 function checkStatus(record: RawRunRecord, currentFingerprint: string): EvidenceStatus {
+  if (record.exit_code !== 0) return "blocked";
   const binding = runBinding(record, currentFingerprint);
   if (binding !== "current") return binding === "stale" ? "stale" : "unverified";
-  return record.exit_code === 0 ? "verified" : "blocked";
+  return "verified";
 }
 
 function looksLikeCheck(command: string): boolean {

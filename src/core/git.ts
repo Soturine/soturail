@@ -64,10 +64,11 @@ export function toProjectPath(workTree: GitWorkTree, repoPath: string): string {
 /**
  * SotuRail's own state (raw logs, evidence, metrics, contracts) is not part of the change being
  * worked on. `soturail init` does not gitignore all of `.soturail/`, so without this every
- * recorded run would change the workspace it was just bound to.
+ * recorded run would change the workspace it was just bound to. The same holds for the state of
+ * other packages in a monorepo.
  */
 export function isRuntimeState(projectPath: string): boolean {
-  return /^\.soturail(?:[\\/]|$)/i.test(projectPath);
+  return /(?:^|[\\/])\.soturail(?:[\\/]|$)/i.test(projectPath);
 }
 
 /**
@@ -110,8 +111,12 @@ export async function gitChangedFiles(root: string): Promise<GitStatusEntry[] | 
 
 /** Project files Git tracks or would track, relative to `root`; null when Git cannot answer. */
 export async function gitProjectFiles(root: string): Promise<string[] | null> {
-  const result = await runGit(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], 30000);
-  return result.ok ? result.stdout.split("\0").filter(Boolean) : null;
+  // Git lists submodule files only for tracked content, so untracked files need their own call.
+  const [tracked, untracked] = await Promise.all([
+    runGit(root, ["ls-files", "--cached", "--recurse-submodules", "-z"], 30000),
+    runGit(root, ["ls-files", "--others", "--exclude-standard", "-z"], 30000)
+  ]);
+  return tracked.ok && untracked.ok ? `${tracked.stdout}\0${untracked.stdout}`.split("\0").filter(Boolean) : null;
 }
 
 export async function getCurrentGitCommit(root = process.cwd()): Promise<string | null> {

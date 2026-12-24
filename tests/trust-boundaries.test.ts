@@ -76,6 +76,29 @@ describe("caller-supplied paths stay inside the project", () => {
     }
   });
 
+  it("refuses secrets in reverse scans and linked files inside a spec folder", async () => {
+    const { root, outside } = await projectWithOutside();
+    await fs.writeFile(path.join(root, ".env"), "TOKEN=x\n");
+    await expect(reverseScan(".env", root)).rejects.toThrow(DENIED);
+    await fs.mkdir(path.join(root, "config"));
+    await fs.writeFile(path.join(root, "config", "credentials.json"), JSON.stringify({ note: CANARY }));
+    await fs.writeFile(path.join(root, "config", "app.json"), "{}");
+    // Only app.json: the credentials file next to it is never opened.
+    expect((await reverseScan("config", root)).report.filesScanned).toBe(1);
+
+    await fs.mkdir(path.join(root, "specs", "x"), { recursive: true });
+    const linked = await fs.symlink(path.join(outside, "tasks.md"), path.join(root, "specs", "x", "tasks.md"), "file").then(() => true, (error: NodeJS.ErrnoException) => {
+      // Creating file links needs a privilege on Windows; the other platforms always cover this.
+      if (process.platform === "win32" && error.code === "EPERM") return false;
+      throw error;
+    });
+    if (!linked) return;
+    await expect(addSpecTask("specs/x", "planted", root)).rejects.toThrow(DENIED);
+    await expect(markSpecTaskDone("specs/x", 1, root)).rejects.toThrow(DENIED);
+    await expect(listSpecTasks("specs/x", root)).rejects.toThrow(DENIED);
+    expect(await fs.readFile(path.join(outside, "tasks.md"), "utf8")).toBe("- [ ] outside task\n");
+  });
+
   it("refuses writes outside the project", async () => {
     const { root, outside } = await projectWithOutside();
     const before = await fs.readdir(outside);
@@ -264,6 +287,37 @@ describe("evidence binds to one unchanged state", () => {
     const root = await gitProject();
     await execute(edit(1), root);
     expect((await collectEvidence(root)).evidence.status).toBe("blocked");
+  });
+
+  it("does not let another check outvote a failure that was never repeated", async () => {
+    const root = await gitProject();
+    await recordRun(root, "npm test", 1);
+    await fs.writeFile(path.join(root, "a.ts"), "// edited\n");
+    await recordRun(root, "npm run lint", 0);
+    expect((await collectEvidence(root)).evidence).toMatchObject({ status: "blocked", blockers: ["npm test exited 1"] });
+    expect((await verifyEvidence(root)).evidence.status).toBe("blocked");
+    await recordRun(root, "npm test", 0);
+    expect((await collectEvidence(root)).evidence.status).toBe("verified");
+  });
+
+  it("identifies a changed link by its target name instead of scanning the target", async () => {
+    const { root, outside } = await projectWithOutside();
+    await exec("git", ["init", "-q"], { cwd: root, windowsHide: true });
+    for (let index = 0; index < 5; index += 1) await fs.writeFile(path.join(outside, `${index}.txt`), "x");
+    await fs.symlink(outside, path.join(root, "data"), process.platform === "win32" ? "junction" : "dir");
+    const first = await createWorkspaceFingerprint(root, { maxScanFiles: 2 });
+    expect(first.freshnessBasis).toBe("git");
+    expect((await createWorkspaceFingerprint(root, { maxScanFiles: 2 })).fingerprint).toBe(first.fingerprint);
+  });
+
+  it("ignores the SotuRail state of other packages in a monorepo", async () => {
+    const root = await gitProject("packages/app");
+    const contract = await createChangeContract(contractInput(["a.ts"]), root);
+    const before = (await createWorkspaceFingerprint(root)).fingerprint;
+    await fs.mkdir(path.join(root, "..", "other", ".soturail", "metrics"), { recursive: true });
+    await fs.writeFile(path.join(root, "..", "other", ".soturail", "metrics", "metrics.jsonl"), "{}\n");
+    expect((await createWorkspaceFingerprint(root)).fingerprint).toBe(before);
+    expect((await contractIntegrity(contract, root)).state).toBe("intact");
   });
 
   it("does not report movement in a project without Git", async () => {

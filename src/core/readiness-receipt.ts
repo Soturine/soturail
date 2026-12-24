@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { canonicalJson, contractFoundationDigest, type ChangeContract, type ReadinessVerdict } from "./change-contract.js";
 import { ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
-import type { LifecycleSnapshot } from "./contract-lifecycle.js";
+import { contractIntegrity, type LifecycleSnapshot } from "./contract-lifecycle.js";
 import { hashFile } from "./git.js";
 import type { RawRunRecord } from "./raw-store.js";
 import { createWorkspaceFingerprint } from "./workspace-fingerprint.js";
@@ -80,6 +80,8 @@ export async function listReadinessReceipts(contract: ChangeContract, root = pro
   if (names.length === 0) return [];
   const fingerprint = (await createWorkspaceFingerprint(root)).fingerprint;
   const records = new Map((await readJsonl<RawRunRecord>(paths.rawIndex)).map((record) => [record.raw_id, record]));
+  // Contracts live outside the workspace fingerprint, so an edited or superseded one is only visible here.
+  const integrity = await contractIntegrity(contract, root).then((result) => result.reasons, (error: Error) => [{ code: "contract_unverifiable", message: error.message }]);
   const views = await Promise.all(names.map(async (name): Promise<ReceiptView> => {
     const file = `.soturail/receipts/${name}`;
     const parsed = ReadinessReceiptSchema.safeParse(await fs.readFile(path.join(paths.receiptsDir, name), "utf8").then((raw) => JSON.parse(raw) as unknown).catch(() => null));
@@ -96,6 +98,7 @@ export async function listReadinessReceipts(contract: ChangeContract, root = pro
       else if (digest !== run.logSha256) altered.push(`The log of run ${run.rawId} changed.`);
     }
     if (receipt.workspaceFingerprint !== fingerprint) stale.push("The workspace changed after the receipt was issued.");
+    stale.push(...integrity.filter((item) => !receipt.reasonCodes.includes(item.code)).map((item) => item.message));
     if (receipt.contract.id !== contract.id || receipt.contract.revision !== (contract.revision ?? 1) || receipt.contract.foundationDigest !== (contract.foundationDigest ?? contractFoundationDigest(contract))) stale.push("Issued for another revision of the contract.");
     return { path: file, status: altered.length ? "altered" : stale.length ? "stale" : "current", reasons: [...altered, ...stale], receipt };
   }));

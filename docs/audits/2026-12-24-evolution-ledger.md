@@ -23,6 +23,10 @@ Each one was reproduced before the fix and has a regression test.
 | Storage | One lock, reread and flush per record | Brain evaluation took 9–23 s here and timed out on a Windows runner; 3.4 s after |
 | Tests | Lifecycle case 1b passed an option its fixture ignored | The main v1.6.1 regression was never covered |
 
+## Review of this branch
+
+A review of the full diff found eight more defects, all fixed with tests. Six came from this round: a receipt stayed current after its contract was edited, a stale failure could be outvoted by another passing check, a changed link was followed outside the project, state of sibling packages counted as a change, submodule files left the index, and \u0060deps docs\u0060 missed hoisted and pnpm-linked packages. Two were older: \u0060reverse\u0060 read secret files, and \u0060spec task\u0060 followed a linked \u0060tasks.md\u0060 out of the project.
+
 ## Decisions
 
 | Item | Decision | Reason |

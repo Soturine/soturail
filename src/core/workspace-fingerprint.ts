@@ -94,7 +94,9 @@ async function digestDirtyState(root: string, entries: GitStatusEntry[], maxFile
 
 /** Identity of one dirty path; null when a dirty directory (submodule, nested repository) is too large to scan. */
 async function contentIdentity(absolute: string, maxFiles: number): Promise<string | null> {
-  const stat = await fs.stat(absolute).catch(() => null);
+  const stat = await fs.lstat(absolute).catch(() => null);
+  // Like Git, a link is its target's name; following it could scan anything outside the project.
+  if (stat?.isSymbolicLink()) return `link:${await fs.readlink(absolute).catch(() => "unreadable")}`;
   if (stat?.isDirectory()) return digestWorkspaceContent(absolute, maxFiles);
   if (!stat?.isFile()) return "missing";
   // Large files are identified by size and mtime: cheaper than hashing, and a touch only costs a re-check.

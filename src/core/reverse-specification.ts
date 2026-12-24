@@ -266,7 +266,8 @@ async function makeClaim(root: string, claim: string, kind: BrainClaimKind, sour
 
 async function listTargetFiles(target: string, root: string): Promise<string[]> {
   const resolved = path.resolve(root, target);
-  await new WorkspaceGuard(root).resolveProjectPath(target, { mustExist: false });
+  const guard = new WorkspaceGuard(root);
+  await guard.assertAllowedRead(target, { mustExist: false });
   const stat = await fs.stat(resolved).catch(() => null);
   if (!stat) return [];
   const output: string[] = [];
@@ -277,7 +278,7 @@ async function listTargetFiles(target: string, root: string): Promise<string[]> 
       const absolute = path.join(current, entry.name);
       if (entry.isDirectory()) {
         await visit(absolute);
-      } else if (entry.isFile() && /\.(ts|tsx|js|mjs|cjs|md|json|yml|yaml)$/.test(entry.name)) {
+      } else if (entry.isFile() && /\.(ts|tsx|js|mjs|cjs|md|json|yml|yaml)$/.test(entry.name) && guard.classifySensitivePath(absolute) !== "secret") {
         output.push(relativeToRoot(root, absolute).replace(/\\/g, "/"));
       }
     }

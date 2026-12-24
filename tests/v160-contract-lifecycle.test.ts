@@ -252,6 +252,18 @@ describe("readiness receipts", () => {
     expect((await listReadinessReceipts(contract, root))[0]).toMatchObject({ status: "unreadable", receipt: null });
   });
 
+  it("stops being current when the contract itself is edited or superseded", async () => {
+    const root = await committedProject();
+    const contract = await saveContract(root);
+    await run(root);
+    await verify(root, contract);
+    // The contract is not part of the workspace fingerprint and its stored digest was left alone.
+    const edited = { ...contract, requiredChecks: ["true"] };
+    expect((await listReadinessReceipts(edited, root))[0]).toMatchObject({ status: "stale", reasons: [expect.stringContaining("edited after creation")] });
+    await reviseChangeContract(contract, { intent: "Sessions expire after 10 minutes" }, "tighter", root);
+    expect((await listReadinessReceipts(contract, root))[0]).toMatchObject({ status: "stale", reasons: [expect.stringContaining("superseded")] });
+  });
+
   it("is never an input to readiness and does not carry over to a revision", async () => {
     const root = await committedProject();
     const contract = await saveContract(root);

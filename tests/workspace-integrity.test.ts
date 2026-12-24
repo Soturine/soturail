@@ -57,6 +57,23 @@ describe("repository index", () => {
     expect((await scanRepository(root, await loadConfig(root))).files.map((file) => file.path)).toEqual([".gitignore", "inside.txt", "packages/app/.gitignore", "packages/app/build/ação.ts", "untracked.ts"]);
   });
 
+  it("keeps the files of initialized submodules", async () => {
+    const root = await temporaryProject();
+    const library = path.join(root, "library");
+    const project = path.join(root, "project");
+    const git = (cwd: string, ...args: string[]) => execFileAsync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "protocol.file.allow=always", ...args], { cwd, windowsHide: true });
+    for (const dir of [library, project]) {
+      await fs.mkdir(dir);
+      await git(dir, "init", "-q");
+    }
+    await fs.writeFile(path.join(library, "core.ts"), "export const core = 1;\n");
+    await git(library, "add", ".");
+    await git(library, "commit", "-qm", "library");
+    await git(project, "submodule", "--quiet", "add", library, "libs/core");
+    const files = (await scanRepository(project, await loadConfig(project))).files.map((file) => file.path);
+    expect(files).toContain("libs/core/core.ts");
+  });
+
   it("applies directory rules at every level outside Git", async () => {
     const root = await temporaryProject();
     for (const file of ["src/a.ts", "packages/app/target/x.ts", "packages/app/node_modules/dep/index.js"]) {

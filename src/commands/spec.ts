@@ -157,8 +157,9 @@ async function specFolders(root = process.cwd()): Promise<string[]> {
   }
 }
 
-async function specPath(specFolder: string, root: string): Promise<string> {
-  return new WorkspaceGuard(root).assertAllowedWrite(specFolder);
+/** Guard the file itself: a folder inside the project can hold a link that leaves it. */
+async function specPath(specFolder: string, root: string, file = ""): Promise<string> {
+  return new WorkspaceGuard(root).assertAllowedWrite(file ? path.join(specFolder, file) : specFolder);
 }
 
 async function readFileOrEmpty(filePath: string): Promise<string> {
@@ -173,7 +174,7 @@ export async function specStatus(root = process.cwd()): Promise<string> {
   }
   const lines = ["SotuRail spec status"];
   for (const folder of folders) {
-    const tasks = await readFileOrEmpty(path.resolve(folder, "tasks.md"));
+    const tasks = await readFileOrEmpty(await specPath(folder, root, "tasks.md"));
     const done = (tasks.match(/^- \[x\]/gim) ?? []).length;
     const total = (tasks.match(/^- \[[ x]\]/gim) ?? []).length;
     lines.push(`${relativeToRoot(root, folder)}: ${done}/${total} tasks done`);
@@ -195,7 +196,7 @@ export async function validateSpecs(specFolder?: string, root = process.cwd()): 
   for (const folder of folders) {
     lines.push(relativeToRoot(root, folder));
     for (const check of checks) {
-      const content = await readFileOrEmpty(path.resolve(folder, check.file));
+      const content = await readFileOrEmpty(await specPath(folder, root, check.file));
       lines.push(`  ${check.pattern.test(content) ? "OK" : "FAIL"} ${check.label}`);
     }
   }
@@ -203,19 +204,19 @@ export async function validateSpecs(specFolder?: string, root = process.cwd()): 
 }
 
 export async function addSpecTask(specFolder: string, text: string, root = process.cwd()): Promise<string> {
-  const tasksFile = path.join(await specPath(specFolder, root), "tasks.md");
+  const tasksFile = await specPath(specFolder, root, "tasks.md");
   await fs.appendFile(tasksFile, `- [ ] ${text}\n`, "utf8");
   return `Added task to ${path.normalize(specFolder).replace(/\\/g, "/")}\n`;
 }
 
 export async function listSpecTasks(specFolder: string, root = process.cwd()): Promise<string> {
-  const tasks = await readFileOrEmpty(path.join(await specPath(specFolder, root), "tasks.md"));
+  const tasks = await readFileOrEmpty(await specPath(specFolder, root, "tasks.md"));
   const lines = tasks.split(/\r?\n/).filter((line) => /^- \[[ x]\]/i.test(line));
   return lines.length > 0 ? `${lines.map((line, index) => `${index + 1}. ${line}`).join("\n")}\n` : "No tasks found.\n";
 }
 
 export async function markSpecTaskDone(specFolder: string, index: number, root = process.cwd()): Promise<string> {
-  const tasksFile = path.join(await specPath(specFolder, root), "tasks.md");
+  const tasksFile = await specPath(specFolder, root, "tasks.md");
   const content = await fs.readFile(tasksFile, "utf8");
   let seen = 0;
   const next = content.split(/\r?\n/).map((line) => {
