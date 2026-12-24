@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Command } from "commander";
 import { ensureWorkspace, type EnsureResult, writeFileIfMissing } from "../core/config.js";
+import { assertStaysInProject } from "../core/workspace-guard.js";
 
 const text = {
   agents: `# AGENTS.md
@@ -575,6 +576,7 @@ export async function runInit(root = process.cwd(), options: InitOptions = {}): 
   const report: InitReport = { ...(await ensureWorkspace(root)), withDocs: options.withDocs === true };
   if (!report.withDocs) return report;
   for (const template of documentationTemplates(root)) {
+    await assertStaysInProject(template.path, root);
     await writeFileIfMissing(template.path, template.content, report, root);
   }
   return report;

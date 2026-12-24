@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Command } from "commander";
 import { ensureWorkspace, getWorkspacePaths, writeJson } from "../core/config.js";
 import { MetricsStore } from "../core/metrics-store.js";
+import { assertStaysInProject } from "../core/workspace-guard.js";
 
 export type HookHost = "claude" | "codex" | "gemini" | "cursor" | "antigravity";
 const hosts: HookHost[] = ["claude", "codex", "gemini", "cursor", "antigravity"];
@@ -68,29 +69,17 @@ function parseHost(value: string): HookHost | "all" {
 
 async function installTarget(target: HookTarget, root: string, dryRun: boolean): Promise<string[]> {
   const absolute = path.resolve(root, target.file);
-  const actions = [`${dryRun ? "Would update" : "Update"} ${target.file} (${target.mode})`];
-  try {
-    await fs.access(absolute);
-    actions.push(`${dryRun ? "Would create" : "Create"} backup ${target.file}.soturail.bak`);
-    if (!dryRun) {
-      await fs.copyFile(absolute, `${absolute}.soturail.bak`);
-      const existing = await fs.readFile(absolute, "utf8");
-      const next = existing.includes(BLOCK_MARKER) ? existing : `${existing.trimEnd()}\n\n${BLOCK_MARKER}\n${target.content}`;
-      await fs.writeFile(absolute, `${next.trimEnd()}\n`, "utf8");
-    }
-  } catch {
-    actions.push(`${dryRun ? "Would create" : "Create"} ${target.file}`);
-    if (!dryRun) {
-      await fs.mkdir(path.dirname(absolute), { recursive: true });
-      await fs.writeFile(absolute, `${BLOCK_MARKER}\n${target.content}`, "utf8");
-    }
-  }
-  return actions;
+  const existing = await readOptional(absolute);
+  const next = existing === null ? `${BLOCK_MARKER}\n${target.content}`
+    : existing.includes(BLOCK_MARKER) ? existing
+      : `${`${existing.trimEnd()}\n\n${BLOCK_MARKER}\n${target.content}`.trimEnd()}\n`;
+  return [`${dryRun ? "Would update" : "Update"} ${target.file} (${target.mode})`, ...await writeWithBackup(absolute, next, root, dryRun)];
 }
 
 /** The first backup is the user's original. A later install must not replace it with a file SotuRail already changed. */
 async function writeWithBackup(filePath: string, content: string, root: string, dryRun: boolean): Promise<string[]> {
   const relative = path.relative(root, filePath).replace(/\\/g, "/");
+  await assertStaysInProject(filePath, root);
   const existing = await readOptional(filePath);
   if (existing === content) return [`Unchanged ${relative}`];
   const backup = `${filePath}.soturail.bak`;
@@ -165,6 +154,7 @@ function withoutSoturailHooks(settings: Record<string, unknown>): Record<string,
 async function uninstallClaude(root: string, dryRun: boolean): Promise<string[]> {
   const settingsPath = path.resolve(root, ".claude", "settings.json");
   const lines: string[] = [];
+  await assertStaysInProject(settingsPath, root);
   if (await readOptional(settingsPath) !== null) {
     const current = await readClaudeSettings(settingsPath);
     const next = withoutSoturailHooks(current);
@@ -275,6 +265,7 @@ export async function uninstallHooks(hostValue: string, root = process.cwd(), op
     const removed = getHostAdapter(host).hooks === "claude-code-settings" ? await uninstallClaude(root, dryRun) : [];
     const target = targetFor(host);
     const absolute = path.resolve(root, target.file);
+    await assertStaysInProject(absolute, root);
     const existing = await readOptional(absolute);
     // Take out exactly the block that was added. Restoring the backup would undo later edits by the user.
     const block = `${BLOCK_MARKER}\n${target.content.trimEnd()}`;

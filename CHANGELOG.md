@@ -22,9 +22,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The summary printed by `soturail run` is redacted. In 1.7.1 and earlier, a secret in a line that the summary kept was shown, although the full output was redacted.
 - The Claude Code guard hook works in projects with `"type": "module"`, where it failed on every call and blocked nothing. It also refuses `git push` and `sudo` at the start of a command, and no longer refuses a harmless command because of its description.
 - `soturail read`, `soturail format` and their MCP tools mask probable secrets in files and say how many. The Skills already promised this; the commands did not do it. One redactor replaces four that covered different formats, and it now also recognizes AWS keys, JWTs, fine-grained GitHub tokens and secrets in JSON.
+- Commands that install files refuse a link that leaves the project. A cloned repository with `.claude` linked to the user's own configuration turned `hooks install claude` into a change for every project. The same check covers `agents install`, `init --with-docs`, `release notes` and `.soturail/`. If you linked `.soturail/` or a directory in it to another place, replace the link with a real directory.
 
 ### Fixed
 
+- `agents install` never replaces a backup. Running it twice lost the original `AGENTS.md` or other instruction file. `agents uninstall` keeps a copy of a file that was edited after the installation.
+- `hooks install` stops when it cannot create a backup. For prompt-only hosts it used to replace the file.
 - `soturail run` summaries no longer lose failures. The old reducers picked lines by keyword and dropped the rest without saying so: with `node --test` the name of the failing test and the received value disappeared, and `git log` became "none detected". One excerpt replaces the four reducers: start, end and every failure with its context, in order, and each gap says how many lines it hides.
 - `run --summary-only` shows the result again when the output repeats an earlier run, instead of pointing to a `raw_id` that the agent may not have.
 - `hooks install claude` stops without changes when `.claude/settings.json` cannot be parsed. It used to replace the file. The first backup is no longer overwritten by later installs.

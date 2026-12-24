@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import { artifactStore } from "./artifact-store.js";
 import { pathExists } from "./rail-utils.js";
+import { assertStaysInProject } from "./workspace-guard.js";
 
 export const WORKSPACE_DIR = ".soturail";
 
@@ -299,6 +300,7 @@ export async function writeFileIfMissing(
   result?: EnsureResult,
   root?: string
 ): Promise<"created" | "skipped"> {
+  if (root && (await fs.lstat(filePath).catch(() => null))?.isSymbolicLink()) await assertStaysInProject(filePath, root);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const display = root ? relativeToRoot(root, filePath) : filePath;
   if (await pathExists(filePath)) {
@@ -386,6 +388,7 @@ export async function ensureWorkspace(root = process.cwd()): Promise<EnsureResul
   ];
 
   for (const dir of dirs) {
+    if ((await fs.lstat(dir).catch(() => null))?.isSymbolicLink()) await assertStaysInProject(dir, root);
     await ensureDir(dir, result, paths.root);
   }
 

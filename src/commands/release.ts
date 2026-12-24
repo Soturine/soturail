@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import type { Command } from "commander";
 import { formatReleasePreflight, runReleasePreflight, verifyPackedPackage } from "../core/release-preflight.js";
+import { assertStaysInProject } from "../core/workspace-guard.js";
 
 export function registerReleaseCommand(program: Command): void {
   const release = program
@@ -136,6 +137,7 @@ export async function writeReleaseNotesSkeleton(version: string, root = process.
 - npm: https://www.npmjs.com/package/soturail
 - GitHub: https://github.com/Soturine/soturail
 `;
+  await assertStaysInProject(filePath, root);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, contents, "utf8");
   return filePath;
@@ -185,13 +187,7 @@ async function createOrUpdateGithubRelease(version: string): Promise<void> {
     throw new Error(`npm reports soturail@${published}; refusing to create GitHub release for ${version}.`);
   }
   const tag = `v${version}`;
-  const title = version === "0.3.0"
-    ? "SotuRail v0.3.0 - Skill Rail, MCP & Context Packs"
-    : version === "0.4.1"
-      ? "SotuRail v0.4.1 - Agent Scaffold, Docs & UX Polish"
-    : version === "0.4.0"
-      ? "SotuRail v0.4.0 - Real Agent Integrations & Workflow Rail"
-      : `SotuRail v${version}`;
+  const title = `SotuRail v${version}`;
   const notes = releaseNotesRelativePath(version);
   const view = await runCapture("gh", ["release", "view", tag], true);
   if (view.code === 0) {
