@@ -1,9 +1,9 @@
 import { promises as fs } from "node:fs";
-import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import type { Command } from "commander";
 import { formatReleasePreflight, runReleasePreflight, verifyPackedPackage } from "../core/release-preflight.js";
+import { resolveSpawn } from "../core/spawn-command.js";
 import { assertStaysInProject } from "../core/workspace-guard.js";
 
 export function registerReleaseCommand(program: Command): void {
@@ -230,30 +230,4 @@ async function runCapture(command: string, args: string[], allowFailure = false)
       resolve(result);
     });
   });
-}
-
-function resolveSpawn(command: string, args: string[]): { command: string; args: string[] } {
-  if (process.platform !== "win32") return { command, args };
-  if (command === "node") return { command: process.execPath, args };
-  const npmExecPath = process.env.npm_execpath;
-  if (command === "npm" || command === "npx") {
-    const cli = npmExecPath
-      ? path.resolve(path.dirname(npmExecPath), command === "npm" ? "npm-cli.js" : "npx-cli.js")
-      : path.resolve(path.dirname(process.execPath), "node_modules", "npm", "bin", command === "npm" ? "npm-cli.js" : "npx-cli.js");
-    if (existsSync(cli)) return { command: process.execPath, args: [cli, ...args] };
-  }
-  return { command: resolveWindowsCommand(command), args };
-}
-
-function resolveWindowsCommand(command: string): string {
-  if (path.isAbsolute(command) && existsSync(command)) return command;
-  const extensions = path.extname(command) ? [""] : [".exe", ".cmd", ".bat", ""];
-  const entries = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
-  for (const entry of entries) {
-    for (const extension of extensions) {
-      const candidate = path.resolve(entry, `${command}${extension}`);
-      if (existsSync(candidate)) return candidate;
-    }
-  }
-  return command;
 }

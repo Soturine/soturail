@@ -38,7 +38,7 @@ function dayStamp(date: Date): string {
 }
 
 function fileStamp(date: Date): string {
-  return date.toISOString().replace(/[-:.]/g, "").replace("T", "T").replace("Z", "Z");
+  return date.toISOString().replace(/[-:.]/g, "");
 }
 
 export class RawStore {

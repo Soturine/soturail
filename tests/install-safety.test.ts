@@ -6,6 +6,7 @@ import { installHooks, uninstallHooks } from "../src/commands/hooks.js";
 import { runInit } from "../src/commands/init.js";
 import { writeReleaseNotesSkeleton } from "../src/commands/release.js";
 import { installAgent, uninstallAgent } from "../src/core/agent-exporter.js";
+import { baselineSnapshot } from "../src/core/baseline-snapshot.js";
 import { ensureWorkspace } from "../src/core/config.js";
 
 let base: string;
@@ -67,5 +68,16 @@ describe("installing into a project", () => {
     await fs.mkdir(path.join(root, "AGENTS.md.soturail.bak"));
     await expect(installHooks("codex", {}, root)).rejects.toThrow();
     expect(await read("AGENTS.md")).toBe("original\n");
+  });
+});
+
+describe("starting npm", () => {
+  it("does not split a directory name that contains &", async () => {
+    // No space in the name: with one, Node would add quotes and hide the problem from cmd.exe.
+    const directory = path.join(base, "a&b");
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, "package.json"), JSON.stringify({ name: "x", version: "1.0.0" }));
+    const { report } = await baselineSnapshot(directory, "pack");
+    expect(report.artifacts.some((item) => item.endsWith("x-1.0.0.tgz")), JSON.stringify(report.warnings)).toBe(true);
   });
 });

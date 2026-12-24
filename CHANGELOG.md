@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- `self baseline` starts npm without `cmd.exe` on Windows. A project directory with `&` in its name was split into a second command.
 - The release workflow signs in a separate job. Before, dependencies and tests ran with permission to create attestations. Its actions are pinned by digest.
 - The summary printed by `soturail run` is redacted. In 1.7.1 and earlier, a secret in a line that the summary kept was shown, although the full output was redacted.
 - The Claude Code guard hook works in projects with `"type": "module"`, where it failed on every call and blocked nothing. It also refuses `git push` and `sudo` at the start of a command, and no longer refuses a harmless command because of its description.
