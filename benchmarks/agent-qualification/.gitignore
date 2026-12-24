@@ -3,3 +3,5 @@
 results/**/transcript.jsonl
 results/**/codex-home/
 results/**/mcp.json
+# New runs are archived with harness/archive.mjs; the runs already tracked stay as published evidence.
+results/*/

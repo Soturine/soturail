@@ -70,6 +70,19 @@ Hosts: `claude` (Claude Code, `-p --output-format stream-json`) and `codex` (`co
 - Oracles and reference solutions never enter the workspace before the agent exits.
 - Raw transcripts stay local (git-ignored); every record stores the transcript sha256.
 
+## Retention
+
+Git keeps what a reader needs: `<run>.summary.json`, `<run>.report.md` and the runs already published. New per-run directories are ignored, and a test fails if one is committed.
+
+```bash
+npm run build
+node benchmarks/agent-qualification/harness/archive.mjs pack <run-id>       # results/<run-id>.archive.json.gz
+node benchmarks/agent-qualification/harness/archive.mjs verify <archive>
+node benchmarks/agent-qualification/harness/archive.mjs restore <archive> <new-directory>
+```
+
+An archive holds the redacted records, final messages and patches with a SHA-256 of the original and of the stored content. Transcripts, logs and host configuration stay on the machine that ran them. Commit an archive only when a published claim depends on it; otherwise attach it to the release or keep it locally.
+
 ## Limits
 
 Small hand-built sample, Node/Python only, headless (no user interaction), list-price cost from Claude only (Codex reports tokens). Built-in host skills (for example Claude Code's own `debug`/`verify`) are present in every arm. Results indicate direction; promotion requires the repetition criteria in the baseline document.
