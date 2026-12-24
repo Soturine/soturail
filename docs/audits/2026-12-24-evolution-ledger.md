@@ -61,6 +61,5 @@ Decisions only the owner can make:
 
 - npm trusted publishing has to be configured on npmjs.com.
 - `main` has no branch protection.
-- Tag, GitHub release and npm publication of v1.7.0, which is prepared.
 
-Decided by the owner after this round: PR #4 merged, full license text added, version set to 1.7.0.
+Decided by the owner after this round: PR #4 merged, full license text added, version set to 1.7.0, release of v1.7.0 authorized.
