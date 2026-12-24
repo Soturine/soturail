@@ -21,7 +21,7 @@ The current context artifact records target host, workspace fingerprint, selecte
 ## Provider boundaries
 
 - `StructuralProvider` will supply symbol identity, impact, freshness, and graph health. v1.6 retains a bounded heuristic fallback; structural graph adapters remain provider work.
-- `DependencyDocsProvider` will retrieve version-matched official dependency documentation. It must preserve source/version provenance and cannot promote web text to project truth.
+- `DependencyDocsProvider` reads version-matched documents from installed npm packages, offline (`soturail deps docs`). Official online documentation remains provider work. It must preserve source/version provenance and cannot promote web text to project truth.
 - `ContextTransformProvider` may perform lossless or policy-approved compression. Transformations must declare `LOSSLESS_ONLY`, `COMPRESSIBLE`, or `SEMANTIC_OPTIONAL`, record savings, and preserve recovery pointers.
 
 Optional vector retrieval may enrich candidate ranking later. It cannot become a required source of truth, bypass the hard budget, or replace deterministic repository and artifact checks.

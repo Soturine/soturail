@@ -128,7 +128,7 @@ Unknown or unverified host:
 soturail skills export --target generic --layout portable --install
 ```
 
-Verified v1.6 project projections:
+Verified project projections:
 
 | Host | Skill directory |
 |---|---|
@@ -306,6 +306,15 @@ soturail contract verify .soturail/contracts/docs-refresh.json
 
 The contract creation fingerprint remains immutable provenance. Readiness is evaluated against **current** recorded evidence, so normal implementation work does not make the contract permanently stale.
 
+Add `--receipt` to keep the verdict together with the digests of the logs behind it. Later, check whether it still holds:
+
+```bash
+soturail contract verify .soturail/contracts/docs-refresh.json --receipt
+soturail contract receipts .soturail/contracts/docs-refresh.json
+```
+
+A receipt is a record. It never satisfies readiness by itself.
+
 If the contract foundation changes — for example its scope, declared sources or contract content — create a recorded revision instead of silently rewriting history.
 
 ### Human attestations
@@ -438,6 +447,8 @@ Security defaults:
 - tool exposure must come from a capability descriptor;
 - recording a semantic candidate never verifies it.
 
+The server also offers the bundled Skills through the official MCP Skills extension. Hosts without that extension can use `soturail.skills.list`.
+
 ## Natural-language and multilingual behavior
 
 SotuRail's core machine semantics do not depend on English keyword matching.
@@ -457,7 +468,7 @@ The legacy lexical router remains only as a labeled `heuristic-fallback`, not th
 
 ## CLI: useful, but not the agent UX
 
-v1.6 is **agent-first, not CLI-less**.
+SotuRail is **agent-first, not CLI-less**.
 
 The CLI is primarily useful for:
 
@@ -477,6 +488,7 @@ A few common commands:
 soturail init
 soturail index
 soturail read README.md --query "architecture"
+soturail deps docs zod   # installed version of an npm package and the docs it ships
 
 # discovery
 soturail skills discover
@@ -489,13 +501,15 @@ soturail self architecture --check
 
 # evidence
 soturail run -- npm test
+soturail run --summary-only -- npm test   # for agents: prints the result once, keeps the full log
+soturail evidence collect
 soturail evidence report
 
 # release qualification
 soturail release check
 ```
 
-See [v1.6 command reference](docs/reference/commands/v1.6-commands.md) for the current additions and the stable command docs for the wider CLI surface.
+See the [command reference](docs/reference/commands/v1.6-commands.md) for the current additions and the stable command docs for the wider CLI surface.
 
 ## Example workflows
 
@@ -516,7 +530,7 @@ Agent:
 8. SotuRail evaluates current evidence/readiness
 ```
 
-If a future capability such as `dependency.docs` is unavailable, that state is visible instead of silently replaced with fabricated certainty.
+If a capability such as `structural.impact` is unavailable, that state is visible instead of silently replaced with fabricated certainty.
 
 ### Debugging
 
@@ -590,10 +604,10 @@ The architecture favors replaceable providers and optional integrations over man
 
 The capability model can declare external/provider-backed capabilities before an implementation is installed.
 
-In v1.6:
+Current state:
 
 - `structural.impact` is declared **unavailable** until a StructuralProvider is implemented;
-- `dependency.docs` is declared **unavailable** until a DependencyDocsProvider is implemented.
+- `dependency.docs` is **experimental**: `soturail deps docs <package>` reads the installed npm package, offline. Other ecosystems and online sources are not covered.
 
 This is intentional: capability discovery should expose the real state of the system.
 
@@ -620,7 +634,7 @@ See the [Threat Model](docs/security/threat-model.md).
 
 ## Compatibility and legacy
 
-v1.6 keeps the v1.5 public compatibility surface where a minor release cannot safely remove it.
+v1.x releases keep the earlier public compatibility surface where a minor release cannot safely remove it. One default changed in v1.7: `soturail init` creates only `.soturail/`.
 
 Examples:
 
@@ -629,14 +643,16 @@ Examples:
 - `gemini-legacy` remains a compatibility alias with a v2.0 removal target;
 - legacy MCP negotiation remains where required by the published compatibility contract.
 
-Historical docs and release notes remain in the repository as history; they are not the recommended v1.6 workflow.
+Historical docs and release notes remain in the repository as history; they are not the recommended workflow.
 
 ## Known limitations
 
 Current limitations are documented instead of hidden:
 
-- StructuralProvider and DependencyDocsProvider are not implemented yet;
-- deterministic CI fixtures prove the bundled Skill catalog can satisfy the tested scenarios, but agent-real selection scoring remains a separate evaluation;
+- no gain in agent success or cost has been measured so far: in a [12-task pilot](docs/audits/2026-12-24-evolution-ledger.md) on small tasks, one agent did equally well with and without SotuRail and never chose to use it;
+- StructuralProvider is not implemented yet, and `deps docs` reads npm packages and npm lockfiles only;
+- loading the Skills through the MCP extension was tested with a protocol client, not with a real host;
+- receipts and evidence are local files: whoever can write to `.soturail/` can forge them;
 - human attestation can verify an interactive approval flow but cannot cryptographically prove a specific physical human was at the keyboard;
 - prompt-injection phrase scanning is currently English-focused and non-exhaustive;
 - SotuRail does not prove behavior in an external production system unless that observation is captured as evidence.
@@ -648,7 +664,7 @@ Recommended entry points:
 - [Quickstart](docs/getting-started/quickstart.md)
 - [Usage](docs/getting-started/usage.md)
 - [First Real Workflow](docs/getting-started/first-real-workflow.md)
-- [v1.6 Commands](docs/reference/commands/v1.6-commands.md)
+- [Commands](docs/reference/commands/v1.6-commands.md)
 - [Agent-Native Semantic Architecture](docs/architecture/agent-native-semantic-architecture.md)
 - [Verified Control Plane](docs/architecture/verified-control-plane.md)
 - [Contracts and Verification](docs/architecture/contracts-and-verification.md)
@@ -657,8 +673,7 @@ Recommended entry points:
 - [MCP](docs/rails/hosts/mcp.md)
 - [Threat Model](docs/security/threat-model.md)
 - [Roadmap](ROADMAP.md)
-- [v1.7 Release Notes](docs/releases/RELEASE_NOTES_v1.7.0.md)
-- [v1.6 Release Notes](docs/releases/RELEASE_NOTES_v1.6.0.md)
+- [v1.7 Release Notes](docs/releases/RELEASE_NOTES_v1.7.1.md)
 - [Português](docs/pt-BR/)
 
 For release-by-release history, use [CHANGELOG.md](CHANGELOG.md) and [release notes](docs/releases/).
@@ -685,13 +700,13 @@ cargo test --manifest-path native/soturail-native/Cargo.toml
 
 ## Project direction
 
-Post-v1.6 work focuses on adding **evidence-producing capabilities**, not duplicating semantic reasoning that the agent already performs well.
+Current work focuses on adding **evidence-producing capabilities**, not duplicating semantic reasoning that the agent already performs well.
 
 Near-term directions include:
 
 - StructuralProvider / impact analysis;
-- DependencyDocsProvider;
-- richer Evidence Receipts and re-attestation;
+- other ecosystems and sources for `dependency.docs`;
+- receipts linked to envelopes and outcomes, and re-attestation;
 - Context Spine / escalation;
 - knowledge drift propagation;
 - optional local indexes/providers when benchmarks justify them.

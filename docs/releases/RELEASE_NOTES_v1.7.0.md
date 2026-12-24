@@ -1,5 +1,7 @@
 # SotuRail v1.7.0 — Trustworthy Evidence
 
+**Tagged, not published to npm.** Its README still described v1.6. Use [v1.7.1](RELEASE_NOTES_v1.7.1.md), which has the same product code.
+
 Requires Node.js 22 or 24.
 
 v1.7.0 closes cases where SotuRail showed old or incomplete evidence as current, confines every path given by a caller to the project, and updates dependencies with published advisories. It also adds verification receipts and offline dependency documentation. The full list is in the [CHANGELOG](../../CHANGELOG.md).
