@@ -43,7 +43,22 @@ describe("dependency docs", () => {
 
     const pnpm = await project({ installed: "2.1.0" });
     await fs.writeFile(path.join(pnpm, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
-    expect((await resolveDependencyDocs("lib", pnpm)).notes).toContain("pnpm-lock.yaml is not parsed; the locked version is unknown.");
+    expect(await resolveDependencyDocs("lib", pnpm)).toMatchObject({ version: { state: "unlocked", locked: null }, notes: expect.arrayContaining(["pnpm-lock.yaml has no entry for this package."]) });
+  });
+
+  // Reduced from lockfiles written by pnpm 10, Yarn 1.22 and 4, and Bun 1.
+  it.each([
+    ["pnpm-lock.yaml", "importers:\n\n  .:\n    dependencies:\n      '@a/lib':\n        specifier: ^2.0.0\n        version: 9.0.0\n      lib:\n        specifier: ^2.0.0\n        version: 2.1.0(peer@1.0.0)\n\n  packages/app:\n    dependencies:\n      lib:\n        specifier: ^1.0.0\n        version: 1.0.0\n\npackages:\n\n  lib@1.0.0:\n    resolution: {integrity: x}\n\n  lib@2.1.0:\n    resolution: {integrity: x}\n", "2.1.0"],
+    ["pnpm-lock.yaml", "importers:\n\n  .:\n    dependencies:\n      other:\n        version: 1.0.0\n\npackages:\n\n  lib-extra@3.0.0: {}\n\n  lib@2.1.0: {}\n", "2.1.0"],
+    ["pnpm-lock.yaml", "importers:\n\n  .:\n    dependencies:\n      lib:\n        specifier: workspace:*\n        version: link:../lib\n", null],
+    ["yarn.lock", '# yarn lockfile v1\n\n\nlib@^1.0.0:\n  version "1.0.0"\n\n"lib@^2.0.0", lib@^2.1.0:\n  version "2.1.0"\n  dependencies:\n    other "1"\n', "2.1.0"],
+    ["yarn.lock", '__metadata:\n  version: 10\n\n"lib@npm:^1.0.0":\n  version: 1.0.0\n\n"lib@npm:^2.0.0, lib@npm:^2.1.0":\n  version: 2.1.0\n  resolution: "lib@npm:2.1.0"\n', "2.1.0"],
+    ["yarn.lock", "lib@^1.0.0:\n  version \"1.0.0\"\n\nlib@~2.1.0:\n  version \"2.1.0\"\n", null],
+    ["bun.lock", '{\n  "packages": {\n    "lib": ["lib@2.1.0", "", {}, "sha512-x"],\n\n    "other/lib": ["lib@1.0.0", "", {}, "sha512-x"],\n  }\n}\n', "2.1.0"]
+  ])("reads the locked version from %s (%#)", async (file, content, locked) => {
+    const root = await project({ installed: "2.1.0" });
+    await fs.writeFile(path.join(root, file), content);
+    expect((await resolveDependencyDocs("lib", root)).version).toMatchObject({ state: locked ? "matched" : "unlocked", locked });
   });
 
   it("finds hoisted and pnpm-linked packages in the repository, and says when a link leaves it", async () => {

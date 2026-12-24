@@ -32,6 +32,14 @@ export async function listDirectory(guard: WorkspaceGuard, directory: string): P
   return absolute ? (await fs.readdir(absolute).catch(() => [] as string[])).sort() : [];
 }
 
+/** The only answer of a lockfile, or null with the reason. */
+export function singleVersion(versions: string[], file: string, notes: string[]): string | null {
+  const unique = [...new Set(versions)];
+  if (unique.length === 1) return unique[0] ?? null;
+  notes.push(unique.length ? `${file} locks several versions of this package (${unique.join(", ")}); which one applies depends on the platform, the runtime or the package that needs it.` : `${file} has no entry for this package.`);
+  return null;
+}
+
 /** A declared range can be a Git or registry URL with credentials in it. */
 export function safeRange(range: string): string {
   return redactText(range).text.replace(/\/\/[^/@\s]+@/, "//[REDACTED]@");

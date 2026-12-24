@@ -9,9 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `soturail deps docs` supports Python: declared, locked and installed version, and the documents in the installed package. It reads the project's virtual environment as text and never starts Python. `--ecosystem` chooses when a project has both.
+- `soturail deps docs` reads the locked version from pnpm, Yarn (1 and later) and Bun lockfiles. It used to report it as unknown.
+- The Claude Code hooks ask once for a check when code changed and nothing was executed after that. Optional; no benefit has been measured yet ([limits](docs/hooks/claude.md)).
 
 ### Changed
 
+- The optional native reducers run only with `--native` or `--engine native`.
 - The npm package no longer contains audits, roadmaps, ecosystem research and old release notes. They stay in the repository.
 
 ### Security
@@ -26,14 +29,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `run --summary-only` shows the result again when the output repeats an earlier run, instead of pointing to a `raw_id` that the agent may not have.
 - `hooks install claude` stops without changes when `.claude/settings.json` cannot be parsed. It used to replace the file. The first backup is no longer overwritten by later installs.
 - `hooks uninstall` removes what was installed and keeps later edits by the user. For Claude it removed nothing.
-
-### Added
-
-- The Claude Code hooks ask once for a check when code changed and nothing was executed after that. Optional; no benefit has been measured yet ([limits](docs/hooks/claude.md)).
-
-### Changed
-
-- The optional native reducers run only with `--native` or `--engine native`.
 
 ## [1.7.1] - 2026-12-24
 

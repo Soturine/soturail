@@ -1,5 +1,5 @@
 import type { DependencyDocument } from "./dependency-docs.js";
-import { describeDocuments, listDirectory, publicUrl, readText, safeRange } from "./dependency-files.js";
+import { describeDocuments, listDirectory, publicUrl, readText, safeRange, singleVersion } from "./dependency-files.js";
 import type { WorkspaceGuard } from "./workspace-guard.js";
 
 // Python side of dependency-docs. Reads the project's own virtual environment and lockfiles as
@@ -114,16 +114,16 @@ async function lockedVersion(guard: WorkspaceGuard, directories: string[], wante
   for (const directory of directories) {
     for (const file of TOML_LOCKS) {
       const raw = await readText(guard, `${directory}${file}`);
-      if (raw !== null) return single(tomlLockVersions(raw, wanted), file, notes);
+      if (raw !== null) return singleVersion(tomlLockVersions(raw, wanted), file, notes);
     }
     const pipenv = await readText(guard, `${directory}Pipfile.lock`);
-    if (pipenv !== null) return single(pipenvVersions(pipenv, wanted), "Pipfile.lock", notes);
+    if (pipenv !== null) return singleVersion(pipenvVersions(pipenv, wanted), "Pipfile.lock", notes);
     const pinFiles: string[] = [];
     for (const file of ["requirements.txt", "constraints.txt"]) {
       const raw = await readText(guard, `${directory}${file}`);
       if (raw === null) continue;
       const pins = requirementLines(raw, wanted).flatMap((spec) => /^===?\s*([^\s,;*]+)$/.exec(spec)?.[1] ?? []);
-      if (pins.length) return single(pins, file, notes);
+      if (pins.length) return singleVersion(pins, file, notes);
       pinFiles.push(file);
     }
     if (pinFiles.length) {
@@ -132,13 +132,6 @@ async function lockedVersion(guard: WorkspaceGuard, directories: string[], wante
     }
   }
   notes.push("No lockfile found; the installed version may differ on another machine.");
-  return null;
-}
-
-function single(versions: string[], file: string, notes: string[]): string | null {
-  const unique = [...new Set(versions)];
-  if (unique.length === 1) return unique[0] ?? null;
-  notes.push(unique.length ? `${file} locks several versions of this package (${unique.join(", ")}); which one applies depends on the platform or Python version.` : `${file} has no entry for this package.`);
   return null;
 }
 

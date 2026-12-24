@@ -1,5 +1,6 @@
 import path from "node:path";
-import { describeDocuments, listDirectory, parentDirectories, publicUrl, readText, safeRange, text } from "./dependency-files.js";
+import { describeDocuments, listDirectory, parentDirectories, publicUrl, readText, safeRange, singleVersion, text } from "./dependency-files.js";
+import { OTHER_LOCKFILES, type LockQuery } from "./dependency-locks.js";
 import { hasPythonManifest, lookUpPythonPackage } from "./dependency-docs-python.js";
 import { gitWorkTree } from "./git.js";
 import { WorkspaceGuard } from "./workspace-guard.js";
@@ -89,7 +90,7 @@ export async function resolveDependencyDocs(name: string, root = process.cwd(), 
     manifest = refused ? null : await readManifest(guard, `${directory}/package.json`);
     if (manifest || refused) break;
   }
-  const locked = await lockedVersion(guard, directories, name, manifest ? directory : null, notes);
+  const locked = await lockedVersion(guard, directories, { name, projectName: text(project?.name), declared, prefix, installedAt: manifest ? directory : null }, notes);
   const installed = text(manifest?.version);
   if (!manifest && !notes.some((note) => note.includes("link to a location"))) notes.push("Not installed. Install the project's dependencies, or run from the workspace package that owns them.");
   const types = manifest ? typesEntry(manifest) : null;
@@ -148,9 +149,11 @@ function versionState(input: { installed: string | null; locked: string | null; 
   return same(input.locked, input.installed) ? "matched" : "mismatch";
 }
 
-async function lockedVersion(guard: WorkspaceGuard, directories: string[], name: string, installedAt: string | null, notes: string[]): Promise<string | null> {
+type NpmLockQuery = Omit<LockQuery, "importer"> & { prefix: string; installedAt: string | null };
+
+async function lockedVersion(guard: WorkspaceGuard, directories: string[], query: NpmLockQuery, notes: string[]): Promise<string | null> {
   for (const directory of directories) {
-    const found = await lockedIn(guard, directory, name, installedAt, notes);
+    const found = await lockedIn(guard, directory, query, notes);
     if (found) return found.version;
   }
   notes.push("No lockfile found; the installed version may differ on another machine.");
@@ -158,7 +161,8 @@ async function lockedVersion(guard: WorkspaceGuard, directories: string[], name:
 }
 
 /** Answer of the lockfile in one directory; null when there is none. */
-async function lockedIn(guard: WorkspaceGuard, directory: string, name: string, installedAt: string | null, notes: string[]): Promise<{ version: string | null } | null> {
+async function lockedIn(guard: WorkspaceGuard, directory: string, query: NpmLockQuery, notes: string[]): Promise<{ version: string | null } | null> {
+  const { name, installedAt } = query;
   for (const file of ["npm-shrinkwrap.json", "package-lock.json"]) {
     const raw = await readText(guard, `${directory}${file}`);
     if (raw === null) continue;
@@ -173,11 +177,9 @@ async function lockedIn(guard: WorkspaceGuard, directory: string, name: string, 
       return { version: null };
     }
   }
-  for (const file of ["pnpm-lock.yaml", "yarn.lock", "bun.lock"]) {
-    if (await readText(guard, `${directory}${file}`) !== null) {
-      notes.push(`${file} is not parsed; the locked version is unknown.`);
-      return { version: null };
-    }
+  for (const [file, versions] of Object.entries(OTHER_LOCKFILES)) {
+    const raw = await readText(guard, `${directory}${file}`);
+    if (raw !== null) return { version: singleVersion(versions(raw, { ...query, importer: query.prefix.slice(directory.length).replace(/\/$/, "") || "." }), file, notes) };
   }
   return null;
 }
