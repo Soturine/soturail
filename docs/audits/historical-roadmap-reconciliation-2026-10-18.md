@@ -118,6 +118,33 @@ Remaining supply-chain/quality concerns:
 | P2 | Agent Evolution (H39) | Keep as governed experiment candidate; do not build automatic self-improvement runtime | Traceability, independent eval, approval, rollback and no agent self-promotion |
 | P3 | UI/gateway/Conductor (H40, H41) | No current commitment until real users prove a need | A supported use case, security model, cost budget and measured adoption |
 
+## Update of 2026-12-24
+
+The table above stays as it was on 2026-10-18. Checked again against the code on 2026-12-24, before v1.8. Themes that are not listed did not change.
+
+| ID | Status now | What changed | What remains |
+|---|---|---|---|
+| H02 | PARTIAL | Each routing decision says whether the agent or the fallback made it | Proof that the selection helps an agent |
+| H04 | IMPLEMENTED | Command summaries state every omitted line and keep failures with their context | — |
+| H05 | PARTIAL | The documentation presents `context pack --format` only as a possible command | No consumer asked for it; not planned |
+| H09 | IMPLEMENTED | Hooks for Claude Code work, merge with existing settings and uninstall. Installs refuse links that leave the project and never lose a backup | Reminder not confirmed in a real host |
+| H10 | IMPLEMENTED | Works with MCP 2026-07-28 without a handshake, and serves Skills through the extension | No real host tried with the extension |
+| H18 | IMPLEMENTED | One redactor for logs, reports, file reads and summaries | Recognizes known formats only |
+| H27 | PARTIAL | Third arm with hooks, archived raw runs, corrected metric | Larger tasks and repetitions; costs money |
+| H35 | PARTIAL (was DEFERRED) | Readiness receipts, checked again on reading | Outcome ledger: no consumer |
+| H38 | PARTIAL (was DECLARED_UNAVAILABLE) | `deps docs` for npm and Python, with npm, pnpm, Yarn, Bun, uv, Poetry, PDM, Pipenv and pip lock or pin files | Online sources |
+| H42 | IMPLEMENTED | Accurate SBOM scope, signing separated from building, npm workflow prepared | Owner has to configure trusted publishing |
+
+Totals for the 42 themes: 23 implemented, 9 partial, 6 deferred, 1 declared unavailable, 2 optional for the future, 1 reformulated.
+
+The five decisions below, with a recommendation from this review:
+
+1. Design Rail: close as out of scope. No consumer appeared.
+2. Knowledge Graph: only as an optional view, and only after `StructuralProvider` passes its gate.
+3. Agent Evolution: do not build. The qualification harness already covers reviewed experiments.
+4. Benchmark retention: done with `harness/archive.mjs`.
+5. Publication: move to trusted publishing. The workflow is [prepared](../reference/commands/release-workflow.md#trusted-publishing-prepared-not-active).
+
 ## Status-change protocol
 
 For each deferred/partial item selected for implementation, update this reconciliation and the [tracker](../roadmap/verified-control-plane-implementation-tracker.md) with: original requirement → current equivalent → owner/consumer → acceptance oracle → source-code path → tests → negative case → release/version boundary → residual limitations. Do not change a status based on a proposal, README claim, successful CI alone, or one agent's assertion.

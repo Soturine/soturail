@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- The release workflow signs in a separate job. Before, dependencies and tests ran with permission to create attestations. Its actions are pinned by digest.
 - The summary printed by `soturail run` is redacted. In 1.7.1 and earlier, a secret in a line that the summary kept was shown, although the full output was redacted.
 - The Claude Code guard hook works in projects with `"type": "module"`, where it failed on every call and blocked nothing. It also refuses `git push` and `sudo` at the start of a command, and no longer refuses a harmless command because of its description.
 - `soturail read`, `soturail format` and their MCP tools mask probable secrets in files and say how many. The Skills already promised this; the commands did not do it. One redactor replaces four that covered different formats, and it now also recognizes AWS keys, JWTs, fine-grained GitHub tokens and secrets in JSON.

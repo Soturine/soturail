@@ -1,6 +1,6 @@
 # Quickstart
 
-SotuRail v1.6 is a local-first, agent-native engineering control plane for AI-assisted software work. The preferred workflow is agent-first: install SotuRail, project its portable Skills into your host, then let the agent discover capabilities while SotuRail records evidence and readiness.
+SotuRail is a local-first, agent-native engineering control plane for AI-assisted software work. The preferred workflow is agent-first: install SotuRail, project its portable Skills into your host, then let the agent discover capabilities while SotuRail records evidence and readiness.
 
 Requires Node.js 22 or newer.
 
