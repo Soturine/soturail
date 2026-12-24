@@ -143,15 +143,16 @@ Remove-Item Env:NPM_CONFIG_OTP
 
 The verification step was tested on the v1.7.1 artifact: it accepts the right tag and refuses another tag or a changed file. The complete workflow has not run. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers), checked on 2026-12-24.
 
-## Protecting `main` (recommended, not active)
+## Protection of `main`
 
-`main` has no rules today. For a project with one maintainer, a [ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) with these settings protects history without blocking the owner:
+Active since 2026-12-24 as two [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets):
 
-- block force pushes and deletion;
-- require a pull request with zero approvals;
-- require the checks `Node 22` and `Node 24` on the three systems, `codeql` and `dependency-audit`;
-- add the repository admin to the bypass list, for emergencies;
-- a second ruleset for tags `v*` that blocks updates and deletion.
+- **main: keep history** blocks force pushes and deletion, for everyone.
+- **main: pull request and checks** requires a pull request, with no approval needed, and these checks: Node 22 and 24 on Linux, macOS and Windows, `codeql` and `dependency-audit`. A repository admin can merge a pull request without them in an emergency, but cannot push directly.
+
+A job that is renamed in `ci.yml` or `security.yml` has to be renamed in the ruleset too. Otherwise every pull request waits for a check that never comes.
+
+Recommended, not active: a ruleset for the tags `v*` that blocks updates and deletion.
 
 ## Full
 
