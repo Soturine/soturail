@@ -7,22 +7,18 @@ const text = {
 
 SotuRail context rails for AI coding agents.
 
-- Prefer soturail index before asking an agent to reason about the whole repo.
+- Scale the process to the risk: a small, low-risk change needs its checks and an honest report, nothing else.
+- Run checks you will cite through soturail run --summary-only -- <command>; soturail expand <raw_id> recovers the full log.
 - Use soturail read <file> --query "goal" for large files.
-- Run commands through soturail run so raw logs remain recoverable.
 - Do not run git push automatically.
 `,
   claude: `# CLAUDE.md
 
-Claude Code should treat SotuRail output as scoped context.
-
-Stable project blocks belong before dynamic session data. Raw logs are recoverable with soturail expand <raw_id>.
+@AGENTS.md
 `,
   gemini: `# GEMINI.md
 
-Gemini CLI should use SotuRail as a local context boundary.
-
-Prefer repo maps and progressive reads over dumping entire repositories into prompts.
+@AGENTS.md
 `,
   architecture: `# Architecture
 

@@ -5,6 +5,7 @@ import { ArtifactRegistry } from "../core/artifact-registry.js";
 import { artifactStore } from "../core/artifact-store.js";
 import { ChangeContractSchema, createChangeContract, evaluateReadiness } from "../core/change-contract.js";
 import { buildReadinessSnapshot, readContractFile, recordContractAttestation, reviseChangeContract, type AttestationKind } from "../core/contract-lifecycle.js";
+import { listReadinessReceipts, recordReadinessReceipt } from "../core/readiness-receipt.js";
 
 const RISKS = ["low", "medium", "high", "critical"] as const;
 
@@ -95,7 +96,8 @@ export function registerContractCommand(program: Command): void {
     .option("--runtime-evidence", "Assertion only: must be backed by declared runtime checks")
     .option("--independent-review", "Assertion only: must be backed by an attestation receipt")
     .option("--human-approved", "Assertion only: must be backed by an attestation receipt")
-    .action(async (file: string, options: { criterionPassed?: string; checkPassed?: string; runtimeEvidence?: boolean; independentReview?: boolean; humanApproved?: boolean }) => {
+    .option("--receipt", "Keep the verdict and its evidence digests as a receipt in .soturail/receipts/")
+    .action(async (file: string, options: { criterionPassed?: string; checkPassed?: string; runtimeEvidence?: boolean; independentReview?: boolean; humanApproved?: boolean; receipt?: boolean }) => {
       const { contract: parsed } = await readContractFile(file);
       const snapshot = await buildReadinessSnapshot(parsed, process.cwd(), {
         criteria: options.criterionPassed ? [options.criterionPassed] : [],
@@ -105,7 +107,18 @@ export function registerContractCommand(program: Command): void {
         humanApproval: options.humanApproved === true
       });
       const verdict = evaluateReadiness(parsed, snapshot);
-      process.stdout.write(`${JSON.stringify({ ...verdict, integrity: snapshot.integrity, checkEvidence: snapshot.checkEvidence, satisfiedBy: snapshot.satisfiedBy, assertions: snapshot.assertions }, null, 2)}\n`);
+      const receipt = options.receipt ? (await recordReadinessReceipt(parsed, snapshot, verdict)).path : null;
+      process.stdout.write(`${JSON.stringify({ ...verdict, integrity: snapshot.integrity, checkEvidence: snapshot.checkEvidence, satisfiedBy: snapshot.satisfiedBy, assertions: snapshot.assertions, ...(receipt ? { receipt } : {}) }, null, 2)}\n`);
       if (verdict.verdict !== "ready") process.exitCode = 1;
+    });
+
+  contract.command("receipts")
+    .description("List a contract's readiness receipts, each re-checked against the current workspace and logs.")
+    .argument("<file>", "Project-relative contract JSON")
+    .option("--json", "Print JSON")
+    .action(async (file: string, options: { json?: boolean }) => {
+      const views = await listReadinessReceipts((await readContractFile(file)).contract);
+      if (options.json) process.stdout.write(`${JSON.stringify({ schemaVersion: "soturail.readiness-receipt.list.v1", receipts: views }, null, 2)}\n`);
+      else process.stdout.write(views.length === 0 ? "No readiness receipts.\n" : `${views.map((view) => [`- [${view.status}] ${view.receipt?.verdict ?? "unknown"} ${view.path}`, ...view.reasons.map((item) => `  ${item}`)].join("\n")).join("\n")}\n`);
     });
 }

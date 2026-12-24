@@ -54,6 +54,8 @@ export interface LifecycleSnapshot extends ReadinessSnapshot {
   baselineWorkspaceFingerprint: string;
   integrity: ContractIntegrity;
   checkEvidence: Array<{ check: string; state: "current-pass" | "current-fail" | "stale" | "missing"; rawId?: string }>;
+  /** Every run consulted: required checks, runtime checks and criterion commands. */
+  runEvidence: LifecycleSnapshot["checkEvidence"];
   satisfiedBy: { criteria: Record<string, "recorded-evidence" | "human-attestation">; runtimeEvidence: string[]; independentReview: string | null; humanApproval: string | null };
   assertions: { criteria: string[]; checks: string[]; runtimeEvidence: boolean; independentReview: boolean; humanApproval: boolean; source: "caller" };
 }
@@ -233,6 +235,7 @@ export async function buildReadinessSnapshot(contract: ChangeContract, root = pr
     blockerDetails,
     integrity,
     checkEvidence,
+    runEvidence: [...new Map([...checkEvidence, ...runtimeEvidence, ...criteriaCommands].map((item) => [normalizeCommand(item.check), item])).values()],
     satisfiedBy: { criteria: satisfiedCriteria, runtimeEvidence: runtimeSatisfied ? contract.runtimeChecks ?? [] : [], independentReview: review?.by ?? null, humanApproval: approval?.by ?? null },
     assertions: { criteria: asserted.criteria ?? [], checks: asserted.checks ?? [], runtimeEvidence: asserted.runtimeEvidence === true, independentReview: asserted.independentReview === true, humanApproval: asserted.humanApproval === true, source: "caller" }
   };

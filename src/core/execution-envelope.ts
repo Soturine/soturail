@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createCapabilityEpoch, type CapabilityEpoch } from "./capability-registry.js";
 import type { ChangeContract } from "./change-contract.js";
-import { changeContractDigest } from "./change-contract.js";
+import { canonicalJson, changeContractDigest } from "./change-contract.js";
 import type { GovernanceVerdict } from "./governance.js";
 
 export const ExecutionEnvelopeSchema = z.object({
@@ -63,10 +63,4 @@ export function verifyExecutionEnvelope(envelope: ExecutionEnvelope, executedPay
   if (envelope.contract.id !== current.contract.id || envelope.contract.digest !== changeContractDigest(current.contract)) return refuse("The change contract is not the one the action was evaluated against.");
   if (envelope.capabilityEpoch !== createCapabilityEpoch(envelope.phase).id) return refuse("The capability registry changed after the action was evaluated.");
   return { valid: true, status: "ATTESTED", reason: "Governance allowed this exact payload for the current workspace, contract and capability registry." };
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") return `{${Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
-  return JSON.stringify(value);
 }

@@ -7,8 +7,9 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { executeRunCommand } from "../src/commands/run.js";
 import { ChangeContractSchema, createChangeContract, evaluateReadiness, type ChangeContract, type ChangeContractInput } from "../src/core/change-contract.js";
-import { ensureWorkspace, getWorkspacePaths } from "../src/core/config.js";
+import { ensureWorkspace, getWorkspacePaths, readJsonl } from "../src/core/config.js";
 import { buildReadinessSnapshot, READINESS_INPUT_CLASSES, recordContractAttestation, reviseChangeContract } from "../src/core/contract-lifecycle.js";
+import { listReadinessReceipts, recordReadinessReceipt } from "../src/core/readiness-receipt.js";
 import { listMcpTools } from "../src/core/mcp-tools.js";
 
 const exec = promisify(execFile);
@@ -206,5 +207,59 @@ describe("caller attestations are not trusted states", () => {
     const attested = await buildReadinessSnapshot(contract, root);
     expect(attested.satisfiedBy.criteria).toEqual({ "ttl is 15": "human-attestation" });
     expect(evaluateReadiness(contract, attested).verdict).toBe("ready");
+  });
+});
+
+describe("readiness receipts", () => {
+  const verify = async (root: string, contract: ChangeContract) => {
+    const snapshot = await buildReadinessSnapshot(contract, root);
+    return recordReadinessReceipt(contract, snapshot, evaluateReadiness(contract, snapshot), root);
+  };
+  const statuses = async (root: string, contract: ChangeContract) => (await listReadinessReceipts(contract, root)).map((view) => [view.receipt?.verdict, view.status]);
+
+  it("cites the runs behind a verdict and goes stale with the workspace", async () => {
+    const root = await committedProject();
+    const contract = await saveContract(root);
+    await implement(root);
+    await verify(root, contract);
+    await run(root);
+    const { receipt } = await verify(root, contract);
+    expect(receipt).toMatchObject({ verdict: "ready", reasonCodes: ["passed"], runs: [{ command: passCheck, state: "current-pass", exitCode: 0, logSha256: expect.stringMatching(/^[a-f0-9]{64}$/) }] });
+    expect(await statuses(root, contract)).toEqual([["ready", "current"], ["not-ready", "current"]]);
+
+    await fs.writeFile(path.join(root, "src", "auth.ts"), "export const ttl = 60;\n");
+    expect(await statuses(root, contract)).toEqual([["ready", "stale"], ["not-ready", "stale"]]);
+  });
+
+  it("detects an edited receipt, an edited log and a deleted log", async () => {
+    const root = await committedProject();
+    const contract = await saveContract(root);
+    await run(root);
+    const { path: file, receipt } = await verify(root, contract);
+    const log = path.join(root, (await readJsonl<{ path: string }>(getWorkspacePaths(root).rawIndex))[0]!.path);
+    const original = await fs.readFile(log);
+    await fs.appendFile(log, "tampered\n");
+    expect((await listReadinessReceipts(contract, root))[0]).toMatchObject({ status: "altered", reasons: [expect.stringContaining("log of run")] });
+    await fs.writeFile(log, original);
+    expect((await listReadinessReceipts(contract, root))[0]?.status).toBe("current");
+    await fs.rm(log);
+    expect((await listReadinessReceipts(contract, root))[0]?.status).toBe("stale");
+    await fs.writeFile(log, original);
+
+    await fs.writeFile(path.join(root, file), JSON.stringify({ ...receipt, verdict: "not-ready" }));
+    expect((await listReadinessReceipts(contract, root))[0]?.status).toBe("altered");
+    await fs.writeFile(path.join(root, file), "{ broken");
+    expect((await listReadinessReceipts(contract, root))[0]).toMatchObject({ status: "unreadable", receipt: null });
+  });
+
+  it("is never an input to readiness and does not carry over to a revision", async () => {
+    const root = await committedProject();
+    const contract = await saveContract(root);
+    await run(root);
+    await verify(root, contract);
+    await fs.rm(getWorkspacePaths(root).rawIndex);
+    expect(evaluateReadiness(contract, await buildReadinessSnapshot(contract, root)).verdict).toBe("not-ready");
+    const revised = (await reviseChangeContract(contract, { intent: "Sessions expire after 10 minutes" }, "tighter", root)).contract;
+    expect((await listReadinessReceipts(revised, root))[0]).toMatchObject({ status: "stale", reasons: expect.arrayContaining(["Issued for another revision of the contract."]) });
   });
 });
