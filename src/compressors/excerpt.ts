@@ -15,13 +15,14 @@ const LINE_LIMIT = 600;
 
 const ANSI = /\u001B\[[0-9;?]*[ -/]*[@-~]/g;
 const SIGNAL = new RegExp([
-  String.raw`(?:^|[^\w-])(?:fail(?:ed|ures?|ing|s)?|\w*errors?|\w*exceptions?|fatal|panic(?:ked)?|traceback|assert\w*|expected|actual|received|denied|refused|reject(?:ed|ion)|time[ds]?[ -]?out|conflicts?|abort(?:ed|ing)?|unhandled|segfault|segmentation fault|killed|undefined|cannot|can't|could not|unable|not found|no such|missing|invalid|warn(?:ing)?s?|vulnerabilit\w+|deprecated|unsafe)(?![\w-])`,
+  String.raw`(?:^|[^\w-])(?:fail(?:ed|ures?|ing|s)?|\w*errors?|\w*exceptions?|fatal|panic(?:ked)?|traceback|assert\w*|expected|actual|received|denied|refused|reject(?:ed|ion)|time[ds]?[ -]?out|conflicts?|abort(?:ed|ing)?|unhandled|segfault|segmentation fault|killed|core dumped|mismatch(?:e[ds])?|undefined|cannot|can't|could not|unable|not found|no such|missing|invalid|warn(?:ing)?s?|vulnerabilit\w+|deprecated|unsafe)(?![\w-])`,
   String.raw`^\s*(?:not ok\b|[✖✗✘×❌]|E {2,}|!)`,
-  String.raw`\bERR!|\bTS\d{4,5}\b|\bexit(?:ed)?(?: with)?(?: code| status) [1-9]`,
+  String.raw`\bERR!|\bTS\d{4,5}\b|\bexit(?:ed)?(?: with)?(?: code| status)?:? [1-9]|\bSIG(?:SEGV|ABRT|KILL|TERM|BUS|ILL|FPE|PIPE)\b`,
+  String.raw`\b[1-9]\d* (?:low|moderate|high|critical)\b|\bbelow (?:the )?(?:\w+ )?threshold|\bthreshold\b.*\bnot met`,
   String.raw`^(?:<{7}|>{7})`
 ].join("|"), "iu");
-/** A passing test whose title mentions an error is not a signal. */
-const PASSED = /^\s*(?:[✓✔√]|ok\b|PASS(?:ED)?\b|--- PASS)|(?:\.\.\.\s*ok|\sPASSED(?:\s+\[.*\])?)\s*$/;
+/** A passing test whose title mentions an error is not a signal. A count is not a title: "PASSED: 10 FAILED: 2". */
+const PASSED = /^\s*(?:[✓✔√]|ok\b(?!\s*[,:])|PASS(?:ED)?\b(?!\s*[,:]|\s+\d)|--- PASS)|(?:\.\.\.\s*ok|\sPASSED(?:\s+\[[^\]]*\])?)\s*$/;
 
 /** Minified code or a one-line dump would defeat the line budget. Both ends stay, because either can hold the message. */
 function clip(line: string): string {

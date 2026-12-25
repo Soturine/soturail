@@ -205,7 +205,7 @@ export async function offloadContext(input: string, root = process.cwd()): Promi
     source = `raw_id:${input}`;
   }
   // A log may be masked broadly; a source file has to stay readable.
-  const text = (source.startsWith("raw_id:") ? redactText : redactSource)(content.toString("utf8")).text;
+  const text = (source.startsWith("raw_id:") ? redactText(content.toString("utf8")) : redactSource(content.toString("utf8"), source)).text;
   const id = makeRailId("offload", source);
   const contentPath = path.join(paths.contextOffloadDir, `${id}.txt`);
   await fs.writeFile(contentPath, text, "utf8");
@@ -346,7 +346,7 @@ async function rankFiles(files: RepoMapFile[], query: string, root: string): Pro
     if (score.score <= 0) continue;
     const preview = await fs
       .readFile(path.resolve(root, file.path), "utf8")
-      .then((raw) => summarizeText(redactSource(raw).text, 300))
+      .then((raw) => summarizeText(redactSource(raw, file.path).text, 300))
       .catch(() => `${file.language}, ${file.size_bytes} bytes`);
     items.push({
       kind: "file",

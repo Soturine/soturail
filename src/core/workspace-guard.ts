@@ -177,7 +177,7 @@ export class WorkspaceGuard {
   }
 }
 
-async function canonicalizeTarget(target: string, mustExist: boolean, label = path.basename(target)): Promise<string> {
+async function canonicalizeTarget(target: string, mustExist: boolean, label = path.basename(target), links = 0): Promise<string> {
   try {
     return path.normalize(await fs.realpath(target));
   } catch (error) {
@@ -198,6 +198,12 @@ async function canonicalizeTarget(target: string, mustExist: boolean, label = pa
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       const parent = path.dirname(cursor);
+      // A link to something that does not exist yet: writing here would create that target.
+      const link = await fs.readlink(cursor).catch(() => null);
+      if (link !== null) {
+        if (links >= 40) throw new Error(`Too many links at: ${label}`);
+        return canonicalizeTarget(path.join(path.resolve(await fs.realpath(parent), link), ...missing.reverse()), false, label, links + 1);
+      }
       if (samePath(parent, cursor)) throw new Error(`Unable to resolve an existing parent for: ${label}`);
       missing.push(path.basename(cursor));
       cursor = parent;

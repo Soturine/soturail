@@ -127,7 +127,8 @@ export async function executeRunCommand(
         similarMode
       })
     : null;
-  const reducibleText = blockDedupe?.output ?? result.rawText;
+  // Before anything is cut: a rule needs the name, prefix or marker that comes before the secret.
+  const masked = redactText(blockDedupe?.output ?? result.rawText);
   const compression = previous
     ? {
         compressor: "dedupe",
@@ -135,12 +136,12 @@ export async function executeRunCommand(
         compressed_tokens_estimated: estimateTokens(`Output identical to previous raw_id ${previous.raw_id}.`),
         engine: "ts" as const
       }
-    : await compressOutputWithEngine(command, reducibleText, log.rawId, nativeInfo.available ? requestedEngine : "ts", root);
-  // The summary is what reaches the agent's context; the raw log stays local.
+    : await compressOutputWithEngine(command, masked.text, log.rawId, nativeInfo.available ? requestedEngine : "ts", root);
+  // Again, because the summary can also quote stored text. It is what reaches the agent's context; the raw log stays local.
   compression.summary = redactText(compression.summary).text;
   const fingerprint = await createWorkspaceFingerprint(root);
   const workspaceMoved = before.fingerprint !== fingerprint.fingerprint;
-  const probableSecrets = redactText(result.rawText).redactions.length > 0;
+  const probableSecrets = (blockDedupe ? redactText(result.rawText) : masked).redactions.length > 0;
   const expiresAt = new Date(new Date(log.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
   const record: RawRunRecord = {
     raw_id: log.rawId,

@@ -44,6 +44,16 @@ for(let i=0;i<120;i++)test("later "+i,()=>{});`);
     ["rust panic", ["thread 'total' panicked at src/lib.rs:7:5:", "  left: 3", " right: 4"]],
     ["tsc", ["src/a.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'."]],
     ["killed process", ["Killed"]],
+    ["count of failures after a count of passes", ["PASSED: 10 FAILED: 2"]],
+    ["mixed summary", ["PASS: 3, FAIL: 4 suites"]],
+    ["assertion count", ["ok, 3 assertions failed"]],
+    ["pytest totals", ["PASSED 10, ERRORS 2"]],
+    ["exit code with a colon", ["Exit code: 1"]],
+    ["signal", ["process ended by SIGSEGV"]],
+    ["core dump", ["Aborted (core dumped)"]],
+    ["mismatch", ["mismatch: got 3 want 4"]],
+    ["audit result", ["Found 2 high severity issues"]],
+    ["coverage gate", ["Coverage 40% below threshold 80%"]],
     ["colored failure", ["\u001B[31m✖ saves the user\u001B[39m"]]
   ])("keeps a %s from the middle of a long log", (_name, lines) => {
     const summary = excerpt([...quiet(400), ...lines, ...quiet(400)].join("\n"), "id");
@@ -78,6 +88,26 @@ for(let i=0;i<120;i++)test("later "+i,()=>{});`);
     const long = excerpt(`start${"x".repeat(100_000)}end`, "id");
     expect(long.length).toBeLessThan(1000);
     expect(long).toMatch(/start.*\d+ characters omitted.*end/);
+  });
+
+  it("leaves out a passing title that mentions an error", () => {
+    const titles = ["ok 7 - reports an error", "✓ fails on invalid input", "PASS src/error.test.ts", "test_error PASSED [ 40%]"];
+    const summary = excerpt([...quiet(200), ...titles, ...quiet(200)].join("\n"), "id");
+    for (const title of titles) expect(summary).not.toContain(title);
+    expect(summary).not.toContain("may report a problem");
+  });
+
+  it("masks a key or token before it cuts the output", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-excerpt-key-"));
+    try {
+      const token = `eyJ${"aB3".repeat(100)}.eyJ${"cD4".repeat(150)}.${"eF5".repeat(50)}`;
+      await fs.writeFile(path.join(root, "leak.cjs"), `for(let i=0;i<30;i++)console.log("step "+i);console.log("-----BEGIN RSA PRIVATE KEY-----");for(let i=0;i<50;i++)console.log("MIIE"+"aB3x".repeat(15));console.log("-----END RSA PRIVATE KEY-----");console.log(JSON.stringify({token:"${token}"}));process.exitCode=1`);
+      const { summary } = await executeRunCommand(["node", "leak.cjs"], { summaryOnly: true }, root);
+      expect(summary).not.toMatch(/MIIE|aB3|cD4|eF5/);
+      expect(summary).toContain("exit 1");
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it("does not leak a secret and repeats the failure when the same command fails again", async () => {

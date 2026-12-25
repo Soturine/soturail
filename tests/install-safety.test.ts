@@ -43,6 +43,48 @@ describe("installing into a project", () => {
     expect(await fs.readdir(outside)).toEqual([]);
   });
 
+  // Windows needs a privilege to create links to files.
+  describe.skipIf(process.platform === "win32")("with links to files", () => {
+    const fileLink = async (at: string, to: string) => {
+      await fs.mkdir(path.dirname(path.join(root, at)), { recursive: true });
+      await fs.symlink(path.join(outside, to), path.join(root, at));
+    };
+    it.each<[string, () => Promise<unknown>]>([
+      ["AGENTS.md", () => installHooks("codex", {}, root)],
+      [".claude/settings.json", () => installHooks("claude", {}, root)],
+      ["CLAUDE.md", () => installAgent("claude", {}, root)],
+      ["AGENTS.md", () => runInit(root, { withDocs: true })]
+    ])("refuses %s when it is a link to a file that does not exist yet", async (at, run) => {
+      await fileLink(at, "authorized_keys");
+      await expect(run()).rejects.toThrow(/link to a location outside the project/);
+      expect(await fs.readdir(outside)).toEqual([]);
+    });
+
+    it("refuses a backup name that is a link", async () => {
+      await fs.writeFile(path.join(root, "AGENTS.md"), "mine\n");
+      await fileLink("AGENTS.md.soturail.bak", "copy");
+      for (const run of [() => installHooks("codex", {}, root), () => installAgent("codex", {}, root)]) await expect(run()).rejects.toThrow(/link to a location outside/);
+      expect(await fs.readdir(outside)).toEqual([]);
+      await fs.writeFile(path.join(outside, "copy"), "foreign\n");
+      await expect(uninstallAgent("codex", {}, root)).rejects.toThrow(/link to a location outside/);
+      expect(await read("AGENTS.md")).toBe("mine\n");
+    });
+  });
+
+  it("hooks uninstall does not delete through a link", async () => {
+    await fs.writeFile(path.join(outside, "soturail.cjs"), "// SotuRail of another project\n");
+    await link(".claude/hooks");
+    await expect(uninstallHooks("claude", root)).rejects.toThrow(/link to a location outside the project/);
+    expect(await fs.readdir(outside)).toEqual(["soturail.cjs"]);
+  });
+
+  it("hooks uninstall keeps the line endings of the file", async () => {
+    await fs.writeFile(path.join(root, "AGENTS.md"), "one\r\ntwo\r\n");
+    await installHooks("codex", {}, root);
+    await uninstallHooks("codex", root);
+    expect(await read("AGENTS.md")).toBe("one\r\ntwo\r\n");
+  });
+
   it("follows a link that stays in the project", async () => {
     await fs.mkdir(path.join(root, "config", "claude"), { recursive: true });
     await link(".claude", path.join(root, "config", "claude"));

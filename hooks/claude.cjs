@@ -10,20 +10,22 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 
-// A command position: start of the text, or after a separator, a subshell or a quote (bash -c "...").
-const AT = String.raw`(?:^|[;&|({\n"'\x60]|\$\()\s*(?:sudo\s+)?`;
+// Where a command can start: the text, a separator, a subshell, a shell keyword, find -exec, or the argument of
+// "bash -c". Not after any quote, because grep 'git push' only mentions it. Then what may come before its name:
+// variables, wrappers such as env or xargs, and a path or backslash.
+const AT = String.raw`(?:^|[;&|({\n\x60]|(?<=\s)(?:!|then|do|else|-exec(?:dir)?|-ok)(?=\s)|\b(?:(?:ba|z|da)?sh|cmd|powershell|pwsh)(?:\.exe)?\s[^;&|\n]{0,80}?(?:-\w*c|\/c|-Command)\s+["']|\beval\s+["'])\s*(?:!\s+)?(?:(?:\w+=(?:"[^"]*"|'[^']*'|[^\s"']*)|sudo|command|builtin|exec|time|nohup|env|nice|timeout(?:\s+-\S+)*\s+\S+|xargs(?:\s+-\S+(?:\s+\d+)?)*)\s+)*\\?(?:"?(?:[\w.:~-]*[\\/])+)?`;
 const DESTRUCTIVE = [
-  [new RegExp(String.raw`${AT}rm\s+(?=(?:[^;&|\n]*\s)?(?:-[a-z]*r|--recursive\b))(?=(?:[^;&|\n]*\s)?(?:-[a-z]*f|--force\b))`, "i"), "recursive forced deletion"],
-  [/(?:^|[;&|({\n"'`]|\$\()\s*sudo\s/i, "sudo"],
-  [new RegExp(String.raw`${AT}git\s+(?:-\S+(?:\s+[^\s-]\S*)?\s+)*push\b`, "i"), "git push"],
-  [/\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/i, "piping a download into a shell"],
+  [new RegExp(String.raw`${AT}rm(?:\.exe)?"?\s+(?=(?:[^;&|\n]*\s)?(?:-[a-z]*r|--recursive\b))(?=(?:[^;&|\n]*\s)?(?:-[a-z]*f|--force\b))`, "i"), "recursive forced deletion"],
+  [new RegExp(String.raw`${AT.replace("sudo|", "")}sudo\s`, "i"), "sudo"],
+  [new RegExp(String.raw`${AT}git(?:\.exe)?"?\s+(?:-\S+(?:\s+(?:"[^"]*"|'[^']*'|[^\s"'-]\S*))?\s+)*push\b`, "i"), "git push"],
+  [/\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:[\w./]*\/)?(?:ba|z|da)?sh\b/i, "piping a download into a shell"],
   [new RegExp(String.raw`${AT}dd\s[^\n]*\bif=`, "i"), "raw disk copy"],
-  [new RegExp(String.raw`${AT}(?:del|rd|rmdir)\s+\/s\b`, "i"), "recursive deletion"],
-  [/\bRemove-Item\b(?=[^;|\n]*-Recurse)(?=[^;|\n]*-Force)/i, "recursive forced deletion"]
+  [new RegExp(String.raw`${AT}(?:del|erase|rd|rmdir)\s+(?:\/\w\s+)*\/s\b`, "i"), "recursive deletion"],
+  [/\b(?:Remove-Item|ri|del|rd|rm)\b(?=[^;|\n]*\s-r(?:ec\w*)?\b)(?=[^;|\n]*\s-fo(?:rce)?\b)/i, "recursive forced deletion"]
 ];
 const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|pyi?|rb|go|rs|java|kts?|scala|cs|fs|vb|php|swift|c|h|cc|cpp|hpp|mm?|exs?|erl|clj|dart|lua|r|sh|bash|ps1|sql)$/i;
 // Any command that executes code or a checker counts; reading, searching and installing do not.
-const EXECUTES = /(?:^|[;&|({\n]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:time|env|exec|sudo|timeout\s+\S+)\s+)*(?:node|npm|npx|pnpm|yarn|bunx?|deno|tsx?|tsc|python3?|py|pytest|uv|poetry|tox|nox|mypy|ruff|ruby|rake|rspec|bundle|php|phpunit|composer|go|cargo|javac?|mvnw?|gradlew?|dotnet|swift|make|cmake|ctest|just|bazel|mix|vitest|jest|mocha|eslint|biome|soturail|bash|sh|zsh|pwsh|powershell)(?:\.exe|\.cmd)?(?![\w.-])(?!\s+(?:i|ci|install|add|sync|get|--version|-v)\b)/i;
+const EXECUTES = /(?:^|[;&|({\n]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:time|env|exec|sudo|timeout\s+\S+)\s+)*(?:node|npm|npx|pnpm|yarn|bunx?|deno|tsx?|tsc|python3?|py|pytest|uv|poetry|tox|nox|mypy|ruff|ruby|rake|rspec|bundle|php|phpunit|composer|go|cargo|javac?|mvnw?|gradlew?|dotnet|swift|make|cmake|ctest|just|bazel|mix|vitest|jest|mocha|eslint|biome|soturail|bash|sh|zsh|pwsh|powershell)(?:\.exe|\.cmd)?(?![\w.-])(?!\s+(?:i|ci|install|add|sync|get|ls|list|view|info|outdated|audit|clean|--version|-v)\b)/i;
 
 const mode = process.argv[2];
 let input;

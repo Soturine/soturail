@@ -95,7 +95,7 @@ export function formatProgressiveRead(filePath: string, content: string, options
 
 export async function readCommand(file: string, options: ReadOptions, root = process.cwd()): Promise<string> {
   const absolute = await new WorkspaceGuard(root).assertAllowedRead(file);
-  const { text, redactions } = redactSource(await fs.readFile(absolute, "utf8"));
+  const { text, redactions } = redactSource(await fs.readFile(absolute, "utf8"), absolute);
   const masked = redactions.reduce((sum, item) => sum + item.count, 0);
   const notice = masked ? `[soturail] ${masked} probable secret${masked === 1 ? "" : "s"} masked in this file. The file itself is unchanged.\n` : "";
   return `${formatProgressiveRead(file, text, options)}${notice}`;
