@@ -9,6 +9,7 @@ import { redactText } from "./report-redaction.js";
 import { SOTURAIL_VERSION } from "./version.js";
 import { pathExists } from "./rail-utils.js";
 import { getHostAdapter } from "./host-adapters.js";
+import { hasBlock, isWholeFileInstall, withBlock, withoutBlock } from "./managed-block.js";
 import {
   AGENT_POLICY_NOTES,
   agentStatus,
@@ -106,7 +107,8 @@ export async function installAgent(agentValue: string, options: AgentInstallOpti
     lines.push("", `agent: ${agent}`, `display_name: ${profile.display_name}`, `mode: ${mode}`, `risk_level: ${profile.risk_level}`);
     for (const target of targets) {
       const filePath = options.output ? await new WorkspaceGuard(root).assertAllowedWrite(options.output) : path.resolve(root, target.path);
-      lines.push(...await writePlannedFile(filePath, target.content, root, { dryRun, backup }));
+      const shared = options.output ? filePath.toLowerCase().endsWith(".md") : target.shared === true;
+      lines.push(...await writePlannedFile(filePath, target.content, root, { dryRun, backup, shared }));
     }
     lines.push("References:");
     for (const reference of installReferencesFor(agent)) lines.push(`- ${reference}`);
@@ -119,7 +121,7 @@ export async function installAgent(agentValue: string, options: AgentInstallOpti
     if (dryRun) {
       lines.push(`Apply after review: soturail agents install --agent ${agent}${mode !== profile.default_mode ? ` --mode ${mode}` : ""} --backup --yes`);
     }
-    lines.push("Rollback: restore any .soturail.bak file or delete generated project-local files.");
+    lines.push(`Rollback: soturail agents uninstall --agent ${agent}`);
   }
   return { lines };
 }
@@ -135,7 +137,16 @@ export async function uninstallAgent(agentValue: string, options: { dryRun?: boo
       const relative = relativeToRoot(root, filePath);
       await assertStaysInProject(filePath, root);
       await assertStaysInProject(backup, root);
-      if (await pathExists(backup)) {
+      const current = target.shared ? await fs.readFile(filePath, "utf8").catch(() => null) : null;
+      const rest = current === null ? null : withoutBlock(current);
+      if (rest !== null) {
+        const remove = rest.trim() === "";
+        lines.push(`${options.dryRun ? "Would remove" : "Removed"} ${remove ? relative : `the SotuRail block from ${relative}`}`);
+        if (!options.dryRun) await (remove ? fs.rm(filePath) : fs.writeFile(filePath, rest, "utf8"));
+      } else if (target.shared && (current === null || !isWholeFileInstall(current, target.content))) {
+        // A backup alone proves nothing: after an uninstall it is older than the file.
+        lines.push(`Nothing installed in ${relative}; file left unchanged`);
+      } else if (await pathExists(backup)) {
         // The installed file may have been edited since. Restoring must not lose that.
         const edited = await unsavedCopy(filePath, target.content, root);
         if (edited) lines.push(`${options.dryRun ? "Would keep" : "Kept"} the current ${relative} as ${path.basename(edited)}`);
@@ -534,7 +545,8 @@ function normalizeMode(value: string | undefined, fallback: AgentMode): AgentMod
   throw new Error(`Unknown agent mode "${value}".`);
 }
 
-function installTargetsFor(agent: AgentId, mode: AgentMode): Array<{ path: string; content: string }> {
+/** `shared` files also hold the user's own instructions, so SotuRail owns only a block in them. */
+function installTargetsFor(agent: AgentId, mode: AgentMode): Array<{ path: string; content: string; shared?: boolean }> {
   if (agent === "claude" && mode === "mcp") {
     return [{ path: ".soturail/exports/mcp/claude/mcp-config.json", content: `${JSON.stringify(mcpConfig("claude"), null, 2)}\n` }];
   }
@@ -557,7 +569,7 @@ function installTargetsFor(agent: AgentId, mode: AgentMode): Array<{ path: strin
     deepagents: ".soturail/exports/agents/deepagents/deepagents.md",
     "deepagents-js": ".soturail/exports/agents/deepagents-js/deepagents-js.md"
   };
-  return [{ path: map[agent], content: promptOnly(agent) }];
+  return [{ path: map[agent], content: promptOnly(agent), shared: !map[agent].includes("/") }];
 }
 
 function allAgentIds(): AgentId[] {
@@ -699,12 +711,22 @@ async function writePlannedFile(
   filePath: string,
   content: string,
   root: string,
-  options: { dryRun: boolean; backup: boolean }
+  options: { dryRun: boolean; backup: boolean; shared: boolean }
 ): Promise<string[]> {
   const relative = relativeToRoot(root, filePath).replace(/\\/g, "/");
   await assertStaysInProject(filePath, root);
-  const lines = [`${options.dryRun ? "Would write" : "Write"} ${relative}`];
-  const backup = options.backup ? await unsavedCopy(filePath, content, root) : null;
+  const current = await fs.readFile(filePath, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  const next = options.shared ? withBlock(current, content) : content;
+  if (next === current) return [`Unchanged ${relative}`, `Backup: none needed for ${relative}`];
+  const lines = [`${options.dryRun ? "Would write" : "Write"} ${relative}${options.shared && current !== null ? " (only the SotuRail block)" : ""}`];
+  if (options.shared && current !== null && !hasBlock(current) && isWholeFileInstall(current, content) && next.startsWith(current.trimEnd())) {
+    lines.push(`Note: ${relative} still has the text of an older SotuRail above the block; remove it by hand`);
+  }
+  // Changing its own block cannot lose anything of the user.
+  const backup = options.backup && !(options.shared && current !== null && hasBlock(current)) ? await unsavedCopy(filePath, next, root) : null;
   if (backup) {
     lines.push(`${options.dryRun ? "Would create" : "Create"} backup ${path.posix.join(path.posix.dirname(relative), path.basename(backup))}`);
   } else if (options.backup) {
@@ -713,7 +735,7 @@ async function writePlannedFile(
   if (!options.dryRun) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     if (backup) await fs.copyFile(filePath, backup);
-    await fs.writeFile(filePath, content, "utf8");
+    await fs.writeFile(filePath, next, "utf8");
   }
   return lines;
 }

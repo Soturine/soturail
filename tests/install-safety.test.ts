@@ -92,17 +92,50 @@ describe("installing into a project", () => {
     expect(await read("config/claude/settings.json")).toContain("soturail.cjs");
   });
 
-  it("agents install keeps every version the user wrote", async () => {
-    await fs.writeFile(path.join(root, "AGENTS.md"), "original\n");
+  it("agents install owns only its block, and uninstall gives the file back", async () => {
+    await fs.writeFile(path.join(root, "AGENTS.md"), "original\r\n");
     await installAgent("codex", {}, root);
+    const installed = await read("AGENTS.md");
+    expect(installed.startsWith("original\r\n\r\n<!-- soturail:begin -->\r\n")).toBe(true);
+    expect(installed.replace(/\r\n/g, "")).not.toContain("\n");
+    expect((await installAgent("codex", {}, root)).lines).toContain("Unchanged AGENTS.md");
+    // The user goes on editing around the block; an outdated block is replaced in place.
+    await fs.writeFile(path.join(root, "AGENTS.md"), `top\r\n${installed.replace("## When it helps", "## Old heading")}bottom\r\n`);
     await installAgent("codex", {}, root);
-    expect(await read("AGENTS.md.soturail.bak")).toBe("original\n");
-    await fs.writeFile(path.join(root, "AGENTS.md"), "edited later\n");
-    await installAgent("codex", {}, root);
-    expect([await read("AGENTS.md.soturail.bak"), await read("AGENTS.md.soturail.bak.2")]).toEqual(["original\n", "edited later\n"]);
-    await fs.writeFile(path.join(root, "AGENTS.md"), "edited again\n");
+    expect(await read("AGENTS.md")).toBe(`top\r\n${installed}bottom\r\n`);
+    expect((await fs.readdir(root)).filter((file) => file.includes(".bak"))).toEqual(["AGENTS.md.soturail.bak"]);
     await uninstallAgent("codex", {}, root);
-    expect([await read("AGENTS.md"), await read("AGENTS.md.soturail.bak.3")]).toEqual(["original\n", "edited again\n"]);
+    expect(await read("AGENTS.md")).toBe("top\r\noriginal\r\nbottom\r\n");
+    // The backup is older than the file now: a second uninstall must not bring it back.
+    expect(await uninstallAgent("codex", {}, root)).toContain("Nothing installed in AGENTS.md");
+    expect(await read("AGENTS.md")).toBe("top\r\noriginal\r\nbottom\r\n");
+  });
+
+  it("agents uninstall removes a file that has only the block", async () => {
+    await installAgent("claude", {}, root);
+    await uninstallAgent("claude", {}, root);
+    await expect(read("CLAUDE.md")).rejects.toThrow(/ENOENT/);
+  });
+
+  it("agents install refuses broken markers", async () => {
+    const broken = "mine\n<!-- soturail:begin -->\nno end\n";
+    await fs.writeFile(path.join(root, "AGENTS.md"), broken);
+    await expect(installAgent("codex", {}, root)).rejects.toThrow(/markers are incomplete/);
+    expect(await read("AGENTS.md")).toBe(broken);
+  });
+
+  it("agents install and uninstall handle a file that 2.0 replaced whole", async () => {
+    await installAgent("codex", {}, root);
+    const whole = (await read("AGENTS.md")).replace(/<!-- soturail:(begin|end) -->\n/g, "");
+    await fs.writeFile(path.join(root, "AGENTS.md"), `${whole}\nadded by the user\n`);
+    await installAgent("codex", {}, root);
+    const text = await read("AGENTS.md");
+    expect([text.match(/# SotuRail/g)?.length, text.endsWith("\nadded by the user\n")]).toEqual([1, true]);
+
+    await fs.writeFile(path.join(root, "AGENTS.md"), whole);
+    await fs.writeFile(path.join(root, "AGENTS.md.soturail.bak"), "original\n");
+    await uninstallAgent("codex", {}, root);
+    expect(await read("AGENTS.md")).toBe("original\n");
   });
 
   it("hooks install leaves the file alone when the backup cannot be created", async () => {
