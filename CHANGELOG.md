@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-25
+
+See `docs/releases/RELEASE_NOTES_v2.1.0.md`.
+
 ### Added
 
 - `contract create --spec <folder>` makes the contract from a written spec and binds the file, so a later change to the spec asks for a revision. `spec status` shows the contract of each spec.
