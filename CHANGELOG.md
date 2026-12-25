@@ -22,6 +22,10 @@ See `docs/releases/RELEASE_NOTES_v2.0.0.md`. The [migration guide](docs/getting-
 - The host ID `gemini-legacy`. Use `gemini`.
 - The `brain` fields of `status --json` and reports, and the MCP resources `soturail://brain/status` and `soturail://observability/timeline`.
 
+### Fixed
+
+- `bench run --engine` no longer leaves test memory, workflows and exports in your project.
+
 ## [1.9.0] - 2026-12-24
 
 See `docs/releases/RELEASE_NOTES_v1.9.0.md`.
