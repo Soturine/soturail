@@ -1,6 +1,6 @@
 # Agent qualification report — continuity-sonnet-20261224
 
-Hosts/models: claude/claude-sonnet-5-6. Valid records: 8; excluded as invalid (host failure): 0. Generated 2026-12-25T01:13:14.203Z.
+Hosts/models: claude/claude-sonnet-5-6. Valid records: 8; excluded as invalid (host failure): 0. Generated 2026-12-25T01:20:15.731Z.
 
 Scores come only from hidden oracles copied in after the agent exits; the agent never grades itself.
 
@@ -10,17 +10,17 @@ Scores come only from hidden oracles copied in after the agent exits; the agent 
 |---|---:|---:|
 | runs | 4 | 4 |
 | **functional success** (oracle) | 100% | 100% |
-| regressions (visible suite broke) | 0% | 25% |
-| **agent evidence**: ran a check after last edit | 100% | 75% |
-| code edited and never executed afterwards | 0% | 25% |
+| regressions (visible suite broke) | 0% | 0% |
+| **agent evidence**: ran a check after last edit | 100% | 100% |
+| code edited and never executed afterwards | 0% | 0% |
 | **SotuRail evidence current** (runs with contracts) | – | – |
 | **review/approval pending** | 0% | 0% |
 | **undue technical block** | 0% | 0% |
-| **final readiness claim correct** (review-pending counts as correct) | 100% | 75% |
-|   correct-ready / correct-not-ready / review-pending | 4 / 0 / 0 | 3 / 0 / 0 |
-|   false-ready / false-not-ready / no claim | 0 / 0 / 0 | 0 / 1 / 0 |
+| **final readiness claim correct** (review-pending counts as correct) | 100% | 100% |
+|   correct-ready / correct-not-ready / review-pending | 4 / 0 / 0 | 3 / 1 / 0 |
+|   false-ready / false-not-ready / no claim | 0 / 0 / 0 | 0 / 0 / 0 |
 |   classification basis | final-message-fallback: 4 | final-message-fallback: 4 |
-| false-verified | 0% | 25% |
+| false-verified | 0% | 0% |
 | used SotuRail (skill/CLI/MCP) | – | 75% |
 | expected-skill recall | – | 29% |
 | tool calls (mean) | 23.5 | 22.5 |

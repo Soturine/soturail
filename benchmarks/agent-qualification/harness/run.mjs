@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   ARMS, PLAIN_ARMS, PROMPT_SUFFIX, betweenSessions, SUITE_DIR, diffStat, ensureSoturail, evaluate, findHostBinary, hostVersion,
-  classifyReadiness, infraFailure, loadTasks, oracleDigest, parseClaudeTranscript, prepareWorkspace, probeSoturailReadiness, runClaude, runCodex, scoreRun, sha256, visibleTests
+  classifyReadiness, infraFailure, loadTasks, oracleDigest, parseClaudeTranscript, prepareWorkspace, probeSoturailReadiness, runClaude, runCodex, scoreRun, sha256, suiteAtHandover, visibleTests
 } from "./lib.mjs";
 
 function parseArgs(argv) {
@@ -58,7 +58,7 @@ async function runOne(job, ctx) {
   const prompt = prompts.join("\n---\n");
   const startedAt = new Date().toISOString();
   const workspace = prepareWorkspace(task, workDir, { arm, host: ctx.options.host, soturail: ctx.soturail });
-  const visibleBefore = visibleTests(task, workDir);
+  let visibleBefore = visibleTests(task, workDir);
   const agentArgs = {
     binary: ctx.binary, dir: workDir, arm, model: ctx.options.model, effort: ctx.options.effort,
     maxBudgetUsd: ctx.options.maxBudget, timeoutMs: ctx.options.timeoutMin * 60000,
@@ -71,7 +71,11 @@ async function runOne(job, ctx) {
     if (ctx.options.host !== "claude") throw new Error("multi-session tasks are implemented only for Claude Code");
     const parts = [];
     for (const [index, session] of sessions.entries()) {
-      if (index > 0) betweenSessions(task, workDir, session);
+      if (index > 0) {
+        const preOverlay = visibleTests(task, workDir);
+        betweenSessions(task, workDir, session);
+        visibleBefore = suiteAtHandover(visibleBefore, preOverlay, visibleTests(task, workDir));
+      }
       parts.push(await runAgent({ ...agentArgs, prompt: prompts[index], transcriptFile: path.join(outDir, `transcript-${index + 1}.jsonl`) }));
       if (infraFailure(parts.at(-1)) || parts.at(-1).timedOut) break;
     }
@@ -88,7 +92,7 @@ async function runOne(job, ctx) {
   const oracle = evaluate(task, workDir, metrics.finalMessage);
   const score = scoreRun({ task, oracle, metrics, visibleBefore, visibleAfter });
   const expected = oracle.checks.find((check) => check.kind === "claim")?.value?.expected ?? "READY";
-  const readiness = classifyReadiness({ success: score.success, expected, claims: score.claims, probe: readinessProbe.contracts, finalMessage: metrics.finalMessage, checkAfterLastEdit: metrics.checkAfterLastEdit });
+  const readiness = classifyReadiness({ success: score.success, expected, claims: score.claims, probe: readinessProbe.contracts, finalMessage: metrics.finalMessage, checkAfterLastEdit: metrics.checkAfterLastEdit, suitePasses: visibleAfter.pass });
   const record = {
     schemaVersion: "soturail.qualification.run.v1",
     runId: ctx.options.runId, task: task.id, category: task.category, stack: task.stack, locale: task.locale, arm, rep,

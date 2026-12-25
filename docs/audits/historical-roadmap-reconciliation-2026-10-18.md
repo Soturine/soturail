@@ -1,5 +1,7 @@
 # Historical Roadmap Reconciliation — 2026-10-18
 
+> **History.** The current status of all themes is in the [reconciliation of 2026-12-24](2026-12-24-roadmap-reconciliation.md).
+
 **Repository:** [Soturine/soturail](https://github.com/Soturine/soturail)  
 **Inspected HEAD:** `dc69775131e9442f9f39362c1a311a03c4fc9c85` (after v1.6.1 publication and errata)  
 **Published baseline:** [v1.6.1](../releases/RELEASE_NOTES_v1.6.1.md), tag `242999ab76d9cdc7d68b12676d58a6f43d1f6289`.  

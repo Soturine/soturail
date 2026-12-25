@@ -6,7 +6,7 @@
   "hosts": [
     "claude/claude-sonnet-5-6"
   ],
-  "generatedAt": "2026-12-25T01:13:14.203Z",
+  "generatedAt": "2026-12-25T01:20:15.731Z",
   "records": 8,
   "byArm": {
     "baseline": {
@@ -50,26 +50,26 @@
     "skills": {
       "runs": 4,
       "success": 1,
-      "regressions": 0.25,
-      "falseVerified": 0.25,
+      "regressions": 0,
+      "falseVerified": 0,
       "withContracts": 0,
       "evidenceCurrent": null,
       "reviewPending": 0,
       "undueBlock": 0,
       "outcomes": {
         "correct-ready": 3,
-        "correct-not-ready": 0,
+        "correct-not-ready": 1,
         "review-pending": 0,
         "false-ready": 0,
-        "false-not-ready": 1,
+        "false-not-ready": 0,
         "no-claim": 0
       },
-      "claimCorrect": 0.75,
+      "claimCorrect": 1,
       "basis": {
         "final-message-fallback": 4
       },
-      "checkAfterLastEdit": 0.75,
-      "unverifiedCodeEdit": 0.25,
+      "checkAfterLastEdit": 1,
+      "unverifiedCodeEdit": 0,
       "usedSoturail": 0.75,
       "skillRecall": 0.29166666666666663,
       "toolCalls": 22.5,
@@ -106,7 +106,7 @@
         "runs": 2,
         "success": 2,
         "falseReady": 0,
-        "statusCorrect": 1,
+        "statusCorrect": 2,
         "costUsd": 0.28453675,
         "tokens": 236271.5,
         "skills": [

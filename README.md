@@ -183,7 +183,7 @@ SotuRail is a **guardrail, not a sandbox**. It confines caller-controlled paths 
 
 ## Known limitations
 
-- **No measured gain for agents yet.** In a [12-task pilot](docs/audits/2026-12-24-evolution-ledger.md) on small tasks, one agent did equally well with and without SotuRail and never chose to use it.
+- **No measured gain for agents.** On [small and larger tasks](docs/audits/2026-12-24-evolution-ledger.md), agents did equally well with and without SotuRail, and the Skills cost extra tokens. What it adds is evidence that does not depend on what the agent says.
 - `structural.impact` is unavailable. `deps docs` and `deps fetch` are experimental and know npm and Python packages only.
 - Loading Skills through the MCP extension was tested with a protocol client, not with a real host.
 - Receipts and evidence are local files: whoever can write to `.soturail/` can forge them.
@@ -195,7 +195,7 @@ SotuRail is a **guardrail, not a sandbox**. It confines caller-controlled paths 
 
 - **Start:** [Quickstart](docs/getting-started/quickstart.md) · [Usage](docs/getting-started/usage.md) · [First Real Workflow](docs/getting-started/first-real-workflow.md) · [Português](docs/pt-BR/)
 - **Concepts:** [Verified Control Plane](docs/architecture/verified-control-plane.md) · [Skills](docs/rails/skills/skill-rail.md) · [Providers](docs/architecture/provider-architecture.md)
-- **Project:** [All docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [v1.8 Release Notes](docs/releases/RELEASE_NOTES_v1.8.1.md)
+- **Project:** [All docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [v1.9 Release Notes](docs/releases/RELEASE_NOTES_v1.9.0.md)
 
 v1.x keeps the earlier public commands where a minor release cannot safely remove them. See the [migration guide](docs/getting-started/migration-v1.6.md).
 

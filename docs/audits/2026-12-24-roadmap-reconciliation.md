@@ -1,0 +1,82 @@
+# Roadmap Reconciliation — 2026-12-24
+
+Every historical theme and every open item of the [tracker](../roadmap/verified-control-plane-implementation-tracker.md), checked against the code that becomes v1.9. It replaces the statuses in the [reconciliation of October](historical-roadmap-reconciliation-2026-10-18.md), which stays as history with the original commitments.
+
+**How to read it**
+
+- *Consumer* is who uses the result today. "None seen" means that no recorded agent run and no other code depends on it. The benchmark tasks are not all the uses there are.
+- *Evidence* is a test or a measurement. Tests show that it does what it says, not that it helps an agent. No item here has been shown to raise an agent's success.
+- Used on real projects means tRPC, TanStack Query, a private project and this repository, on 2026-12-24.
+
+## Historical themes
+
+| ID | Theme | Status | Where | Consumer | Evidence | Limits, decision and what is left |
+|---|---|---|---|---|---|---|
+| H01 | Memory | Implemented | `memory-rail.ts`, `approved-memory.ts` | Context packs, MCP, status, Skills | `rails-correctness.test.ts`; used on real projects | Keep. Records linked to a file become stale when it changes; others cannot be checked. Search by words |
+| H02 | Context selection and routing | Partial | `context-intelligence.ts` | None seen | Trust boundary suite | Ranking by words is a fallback; the agent chooses. No proof that it helps. Frozen |
+| H03 | Role packs and budget | Implemented | `context-pack.ts` | Agent exports | Governance suite | Hosts have subagents of their own. Frozen |
+| H04 | Offload and restore | Implemented | `context-intelligence.ts`, `excerpt.ts` | `run`, `expand` | Excerpt and redaction suites | Keep |
+| H05 | Payload formats | Partial | `format-compare.ts` | None seen | Comparison tests | Not extended: nobody asked for `--format` |
+| H06 | Strict JSON checks | Implemented | `json-validator.ts` | Ingest, MCP | Own tests | Keep |
+| H07 | Runs | Implemented | `run.ts`, `raw-store.ts` | Contracts, evidence, status, workflow review | Trust boundary suite with hostile arguments | Keep; it is the base of all evidence |
+| H08 | Agent document hygiene | Implemented | `agent-docs-hygiene.ts` | `agents lint` | Own tests | Keep |
+| H09 | Hosts and hooks | Implemented | `host-adapters.ts`, `hooks/claude.cjs` | `agents install`, `hooks install` | Install safety and hook suites; 8 agent runs, no wrong block | The guard compares text. Its reminder was not seen in an interactive session |
+| H10 | MCP | Implemented | `mcp-server.ts`, `mcp-tools.ts` | Hosts with MCP | MCP integrity, smoke | Skills extension not confirmed in a real host |
+| H11 | Portable Skills | Implemented | `skills/`, `skill-model.ts` | Codex in every recorded task; Sonnet in 3 of 4 large ones; Haiku in none | Skill suites, benchmarks | Keep. Costs tokens; success is the same |
+| H12 | Specs | Partial | `spec.ts` | Context packs | `rails-correctness.test.ts` | Overlaps Change Contracts. Not extended; joining the two is a question for 2.0 |
+| H13 | Design Rail | Closed | — | None | — | Out of scope: no consumer appeared |
+| H14 | Diagram validation | Implemented | `diagram-validator.ts` | `workflow verify`, evidence pack | `rails-correctness.test.ts` | Checks declaration and brackets, not the whole syntax. Frozen |
+| H15 | Diagram render and sync | Closed | — | None | — | Hosts and editors render Mermaid |
+| H16 | Workflow | Implemented | `workflow-store.ts` | Evidence packs | `rails-correctness.test.ts`; used on real projects | Review gives a result only for checks and secrets; the rest is `not_checked` |
+| H17 | Sessions, features and handoff | Implemented | `harness-lifecycle.ts` | Status, the next session | Same | Keep: holds facts that are not in the code. The two-session benchmark succeeded without it |
+| H18 | Evidence and reports | Implemented | `evidence-provenance.ts`, `report-rail.ts` | Status, workflow review, contracts | Integrity and redaction suites | Masks known formats and named fields |
+| H19 | Policy queue | Implemented | `policy-rail.ts` | Workflow verify | `rails-correctness.test.ts` | A record, not enforcement; hosts ask for permission themselves. Frozen |
+| H20 | Dual gate and execution envelope | Implemented | `governance.ts`, `execution-envelope.ts` | Contract verify | Governance suite | No agent run needed the envelope |
+| H21 | Change Contracts | Implemented | `contract-lifecycle.ts` | `soturail-change` Skill, readiness receipts | Contract lifecycle suite | Keep; the core of the product |
+| H22 | Reverse specification | Deprecated | `reverse-specification.ts` | None seen | Used on real projects: found nothing that is not in the code | Removal in 2.0 is the owner's decision |
+| H23 | Project Brain | Deprecated | `project-brain.ts` | None seen | Same; it also recorded false facts, now fixed | Memory with a linked file covers what was useful |
+| H24 | Knowledge packs | Implemented | `knowledge-rail.ts` | `soturail-knowledge` Skill | `rails-correctness.test.ts` | Summaries are the first lines of each file. Frozen |
+| H25 | Knowledge and code graph | Closed | — | None | See H37 | Would come only after H37 |
+| H26 | Local evaluation datasets | Implemented | `agent-qa.ts` | This repository | Own tests | Says nothing about real agents |
+| H27 | Real-agent qualification | Implemented | `benchmarks/agent-qualification/` | Decisions in this table | 16 tasks with positive, negative and mutant controls in CI | Synthetic repositories. Codex not measured since October |
+| H28 | Tasklets | Deprecated | `tasklet-rail.ts` | None seen | Nothing runs the templates | Skills and host commands replace them |
+| H29 | Cost and resilience warnings | Partial | `governance.ts`, docs | None seen | Governance suite | No live limits; the host has them. Not extended |
+| H30 | Native reducers | Implemented | `native/` | Only with `--native` | Native tests in CI | No measured need. Frozen |
+| H31 | Reports, dashboard, observability | Partly deprecated | `report-rail.ts`, `dashboard-rail.ts`, `obs` | Release check | Report suites | `obs` deprecated; reports and dashboard stay |
+| H32 | Live trace viewer | Closed | — | None | — | Contrary to the scope |
+| H33 | Semantic candidates | Implemented | `candidate-store.ts` | Skills, evidence | Candidate suites | A candidate never verifies itself |
+| H34 | Migration between versions | Deferred | One migration with receipt, in `approved-memory.ts` | None | Legacy suite | No format changed incompatibly. Start when one does |
+| H35 | Receipts and outcome ledger | Partial | `readiness-receipt.ts` | `contract receipts` | Contract lifecycle suite | Receipts done. Ledger: no consumer |
+| H36 | Decision graph and knowledge drift | Partial | `file-freshness.ts` | Memory, knowledge, context | `rails-correctness.test.ts` | Drift done for files linked to records. A graph of decisions has no consumer |
+| H37 | Structural provider | Closed for now | — | None | 12 runs on 83 and 204 files: a perfect answer in the prompt did not raise success (6/6 and 6/6) | It used a third fewer tokens before the cost of any provider. Open again if a stronger case appears |
+| H38 | Dependency documents | Implemented | `dependency-docs*.ts`, `dependency-fetch.ts` | `soturail-change` Skill | Own suites with tampered and hostile packages | npm and Python. Does not check the declared range |
+| H39 | Agent evolution loop | Closed | — | None | — | Reviewed experiments with the benchmark cover the need |
+| H40 | Conductor | Closed | — | None | — | Hosts coordinate agents |
+| H41 | Apps, gateway, desktop | Closed | — | None | — | Contrary to the scope |
+| H42 | Release and provenance | Implemented | `release.ts`, workflows | Every release | Release suites; protected `main` and tags | npm provenance needs the owner to set up trusted publishing |
+
+Totals: 23 implemented, 6 partial, 1 deferred, 3 deprecated, 1 partly deprecated and 8 closed.
+
+## Open items of the tracker
+
+| Item | Decision | Reason |
+|---|---|---|
+| SQLite/FTS index (INT-005) | Closed | With 20,000 memory records and 20,000 runs: search 0.3 s, status 0.4 s, `run` 0.4 s. An index would save nothing that a person notices |
+| Context Spine (CTX-002) | Closed | Packs already keep stable content first, and no run read one |
+| AGT/ACS provider (GOV-002) | Closed until there is a stable contract | AGT 5.0.0 comes with a long list of breaking changes and the ACS specification is 0.4 beta. The boundary stays and fails closed |
+| ATIF export | Deferred | The second version is a draft |
+| OKF | Not planned | No tool that SotuRail works with reads it |
+| Decision Graph (CON-002) | Closed | See H36 |
+| Outcome Ledger (OUT-001) | Deferred | Starts when somebody needs to know what happened after a verdict |
+| Runtime provider (RUN-002) | Closed | See H40 |
+| Assertiva and Derivanta | Not integrated | Independent Skills that run beside SotuRail. No task of this round needed a link |
+| Context7 | Not integrated | A version that it has not indexed becomes the closest one; `deps fetch` returns the exact one or fails |
+| Command filters like RTK | Not planned | [JetBrains](https://blog.jetbrains.com/ai/2026/07/rtk-claude-code-token-savings/) measured no saving. `run` is about keeping evidence, not saving tokens |
+| Gate that blocks the end of a session | Not built | The hook already asks once for a check. In the larger tasks, 2 of 32 runs without the hooks and 0 of 8 with them left code that was not executed after the last edit, and both said so. A gate would have had nothing to stop |
+
+## What only the owner can decide
+
+1. Publish v1.8.1 and v1.9.0, and deprecate on npm the versions that can show secrets (all up to 1.8.0).
+2. Set up trusted publishing on npmjs.com.
+3. Remove the four deprecated rails in 2.0, and whether specs become part of Change Contracts.
+4. Turn on Dependabot alerts for the repository.
