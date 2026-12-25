@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-24
+
+See `docs/releases/RELEASE_NOTES_v1.9.0.md`.
+
 ### Added
 
 - `soturail deps fetch <package@version>` downloads the README, changelog and type declarations of one exact npm or PyPI version, to study an upgrade before installing it. It installs and runs nothing. `deps docs` stays offline.
