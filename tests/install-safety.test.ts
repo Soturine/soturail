@@ -132,10 +132,14 @@ describe("installing into a project", () => {
     const text = await read("AGENTS.md");
     expect([text.match(/# SotuRail/g)?.length, text.endsWith("\nadded by the user\n")]).toEqual([1, true]);
 
-    await fs.writeFile(path.join(root, "AGENTS.md"), whole);
+    // The user's own text is only in the backup: both ways out of the old install must give it back.
     await fs.writeFile(path.join(root, "AGENTS.md.soturail.bak"), "original\n");
-    await uninstallAgent("codex", {}, root);
-    expect(await read("AGENTS.md")).toBe("original\n");
+    for (const upgrade of [false, true]) {
+      await fs.writeFile(path.join(root, "AGENTS.md"), whole);
+      if (upgrade) expect((await installAgent("codex", {}, root)).lines.join("\n")).toContain("What it had before is in AGENTS.md.soturail.bak");
+      await uninstallAgent("codex", {}, root);
+      expect(await read("AGENTS.md")).toBe("original\n");
+    }
   });
 
   it("hooks install leaves the file alone when the backup cannot be created", async () => {

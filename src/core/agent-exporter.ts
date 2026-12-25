@@ -140,9 +140,17 @@ export async function uninstallAgent(agentValue: string, options: { dryRun?: boo
       const current = target.shared ? await fs.readFile(filePath, "utf8").catch(() => null) : null;
       const rest = current === null ? null : withoutBlock(current);
       if (rest !== null) {
-        const remove = rest.trim() === "";
-        lines.push(`${options.dryRun ? "Would remove" : "Removed"} ${remove ? relative : `the SotuRail block from ${relative}`}`);
-        if (!options.dryRun) await (remove ? fs.rm(filePath) : fs.writeFile(filePath, rest, "utf8"));
+        if (rest.trim() !== "") {
+          lines.push(`${options.dryRun ? "Would remove" : "Removed"} the SotuRail block from ${relative}`);
+          if (!options.dryRun) await fs.writeFile(filePath, rest, "utf8");
+        } else if (await pathExists(backup)) {
+          // Up to 2.0 an install replaced the whole file, so the user's text is only in the backup.
+          lines.push(`${options.dryRun ? "Would restore" : "Restored"} ${relative} from ${relative}.soturail.bak`);
+          if (!options.dryRun) await fs.copyFile(backup, filePath);
+        } else {
+          lines.push(`${options.dryRun ? "Would remove" : "Removed"} ${relative}`);
+          if (!options.dryRun) await fs.rm(filePath);
+        }
       } else if (target.shared && (current === null || !isWholeFileInstall(current, target.content))) {
         // A backup alone proves nothing: after an uninstall it is older than the file.
         lines.push(`Nothing installed in ${relative}; file left unchanged`);
@@ -724,6 +732,9 @@ async function writePlannedFile(
   const lines = [`${options.dryRun ? "Would write" : "Write"} ${relative}${options.shared && current !== null ? " (only the SotuRail block)" : ""}`];
   if (options.shared && current !== null && !hasBlock(current) && isWholeFileInstall(current, content) && next.startsWith(current.trimEnd())) {
     lines.push(`Note: ${relative} still has the text of an older SotuRail above the block; remove it by hand`);
+  }
+  if (options.shared && current !== null && !hasBlock(current) && isWholeFileInstall(current, content) && await pathExists(`${filePath}.soturail.bak`)) {
+    lines.push(`Note: an older SotuRail replaced this file. What it had before is in ${relative}.soturail.bak; copy back what you still want`);
   }
   // Changing its own block cannot lose anything of the user.
   const backup = options.backup && !(options.shared && current !== null && hasBlock(current)) ? await unsavedCopy(filePath, next, root) : null;
