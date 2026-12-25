@@ -12,10 +12,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `status`, reports and the instructions that `agents install` writes are about your project. `status --agent` shows which recorded checks still hold for the current files, the active work, the last handoff and stale memory. In every project but SotuRail's own it used to say that release readiness had failed and to suggest eval, benchmark and brain commands, which are only about SotuRail. Install the agent instructions again to replace the old ones.
 - `workflow review` gives a result only where it has evidence. `tests` passes when a check recorded with `soturail run` passed on the current files, and fails when the last run failed; `security` fails when a changed file has a probable secret. Everything else is `not_checked`. It used to say `pass` for security, docs and release without looking at anything. A failure sets the workflow to `blocked`.
 - `memory recall` and `memory search` cover all memory records, whichever command stored them. `recall` answers that nothing matched instead of showing recent records.
 - `spec validate` exits with 1 when a section is missing.
 - A decision on a policy item is final. It leaves the queue, and deciding it again is refused.
+
+### Deprecated
+
+- `soturail brain`, `obs`, `reverse` and `tasklet` keep working and say on stderr what to use instead. They repeat what the code, the agent or other commands already give. They may be removed in 2.0.
 
 ### Fixed
 

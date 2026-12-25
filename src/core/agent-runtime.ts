@@ -435,7 +435,6 @@ export async function agentStatus(root = process.cwd()): Promise<AgentRuntimeSta
   const nextSteps = [
     ...(contextPacks.length === 0 ? ["soturail context pack --target all"] : []),
     ...(rolePacks.length === 0 ? ["soturail context pack --role planner"] : []),
-    "soturail brain export --agent generic",
     "soturail agents capabilities",
     "soturail agents install --agent claude --dry-run",
     "soturail policy doctor"
@@ -502,7 +501,7 @@ export function renderAgentStatus(status: AgentRuntimeStatus): string {
     "Short root docs guidance:",
     "- Keep root agent files brief: identity, safety, commands and links.",
     "- Put bulky task context in .soturail/context/ and role packs.",
-    "- Add verified project knowledge with `soturail brain scan` and `soturail brain export --agent <host>`."
+    "- Keep decisions with `soturail memory propose` and approve them."
   ].join("\n") + "\n";
 }
 

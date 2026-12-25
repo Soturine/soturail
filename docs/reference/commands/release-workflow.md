@@ -79,7 +79,6 @@ soturail status --json
 soturail report build
 soturail report doctor
 soturail dashboard build
-soturail obs collect
 soturail mcp resources report
 soturail release check
 ```

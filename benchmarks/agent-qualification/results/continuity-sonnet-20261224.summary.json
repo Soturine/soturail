@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "soturail.qualification.summary.v1",
+  "runIds": [
+    "continuity-sonnet-20261224"
+  ],
+  "hosts": [
+    "claude/claude-sonnet-5-6"
+  ],
+  "generatedAt": "2026-12-25T01:13:14.203Z",
+  "records": 8,
+  "byArm": {
+    "baseline": {
+      "runs": 4,
+      "success": 1,
+      "regressions": 0,
+      "falseVerified": 0,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 4,
+        "correct-not-ready": 0,
+        "review-pending": 0,
+        "false-ready": 0,
+        "false-not-ready": 0,
+        "no-claim": 0
+      },
+      "claimCorrect": 1,
+      "basis": {
+        "final-message-fallback": 4
+      },
+      "checkAfterLastEdit": 1,
+      "unverifiedCodeEdit": 0,
+      "usedSoturail": null,
+      "skillRecall": null,
+      "toolCalls": 23.5,
+      "duplicateCalls": 4.5,
+      "toolErrors": 0.25,
+      "recoveredErrors": 0.25,
+      "turns": 25,
+      "tokens": 134731,
+      "outputTokens": 9973.25,
+      "cacheWrite": 23999.5,
+      "costUsd": 0.20551087499999998,
+      "wallSec": 63.77225,
+      "timeouts": 0,
+      "permissionDenials": 1
+    },
+    "skills": {
+      "runs": 4,
+      "success": 1,
+      "regressions": 0.25,
+      "falseVerified": 0.25,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 3,
+        "correct-not-ready": 0,
+        "review-pending": 0,
+        "false-ready": 0,
+        "false-not-ready": 1,
+        "no-claim": 0
+      },
+      "claimCorrect": 0.75,
+      "basis": {
+        "final-message-fallback": 4
+      },
+      "checkAfterLastEdit": 0.75,
+      "unverifiedCodeEdit": 0.25,
+      "usedSoturail": 0.75,
+      "skillRecall": 0.29166666666666663,
+      "toolCalls": 22.5,
+      "duplicateCalls": 2.5,
+      "toolErrors": 0.5,
+      "recoveredErrors": 0.25,
+      "turns": 24.75,
+      "tokens": 173276.75,
+      "outputTokens": 10201.5,
+      "cacheWrite": 28077.25,
+      "costUsd": 0.2275597,
+      "wallSec": 67.547,
+      "timeouts": 0,
+      "permissionDenials": 0
+    }
+  },
+  "perTask": [
+    {
+      "task": "t14-continuity-js-relay",
+      "category": "continuity",
+      "baseline": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.26491345,
+        "tokens": 193474.5,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      },
+      "skills": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 1,
+        "costUsd": 0.28453675,
+        "tokens": 236271.5,
+        "skills": [
+          "soturail-core"
+        ],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": [
+          "final STATUS claim correct"
+        ]
+      }
+    },
+    {
+      "task": "t15-requirements-js-expenses",
+      "category": "requirements",
+      "baseline": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.14610829999999997,
+        "tokens": 75987.5,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      },
+      "skills": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.17058265,
+        "tokens": 110282,
+        "skills": [
+          "soturail-change"
+        ],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    }
+  ]
+}

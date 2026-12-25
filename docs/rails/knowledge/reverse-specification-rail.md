@@ -1,5 +1,7 @@
 # Reverse Specification Rail
 
+> **Deprecated since 1.9.** `soturail reverse` keeps working and may be removed in 2.0. It matches names in files. Let the agent read the code, and keep what should last with `soturail memory capture --from-file`.
+
 Reverse Specification Rail derives draft specs, claims and gaps from local source evidence.
 
 It does not use an LLM. It scans source, docs and tests with deterministic heuristics and writes the results into Project Brain.

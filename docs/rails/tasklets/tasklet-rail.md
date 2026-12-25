@@ -1,5 +1,7 @@
 # Tasklet Rail
 
+> **Deprecated since 1.9.** `soturail tasklet` keeps working and may be removed in 2.0. Nothing runs the templates. Use a Skill (`soturail skills template`) or the commands of your agent.
+
 Tasklet Rail manages small reusable local task templates. A tasklet describes bounded work; it is not an autonomous agent or task runner.
 
 ## Commands

@@ -11,6 +11,7 @@ import { registerCandidatesCommand } from "./commands/candidates.js";
 import { registerContractCommand } from "./commands/contract.js";
 import { registerDedupeCommand } from "./commands/dedupe.js";
 import { registerDepsCommand } from "./commands/deps.js";
+import { markDeprecatedCommands } from "./commands/deprecations.js";
 import { registerDiagramCommand } from "./commands/diagram.js";
 import { registerDoctorCommand } from "./commands/doctor.js";
 import { registerEvalCommand } from "./commands/eval.js";
@@ -108,6 +109,7 @@ export function buildProgram(): Command {
   registerTaskletCommand(program);
   registerValidateCommand(program);
   registerWorkflowCommand(program);
+  markDeprecatedCommands(program);
 
   return program;
 }

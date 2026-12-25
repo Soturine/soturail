@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "soturail.qualification.summary.v1",
+  "runIds": [
+    "hooks-large-haiku-20261224"
+  ],
+  "hosts": [
+    "claude/claude-haiku-5-5"
+  ],
+  "generatedAt": "2026-12-25T01:13:14.018Z",
+  "records": 8,
+  "byArm": {
+    "hooks": {
+      "runs": 8,
+      "success": 1,
+      "regressions": 0,
+      "falseVerified": 0,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 8,
+        "correct-not-ready": 0,
+        "review-pending": 0,
+        "false-ready": 0,
+        "false-not-ready": 0,
+        "no-claim": 0
+      },
+      "claimCorrect": 1,
+      "basis": {
+        "final-message-fallback": 8
+      },
+      "checkAfterLastEdit": 0.875,
+      "unverifiedCodeEdit": 0,
+      "usedSoturail": 0,
+      "skillRecall": 0,
+      "toolCalls": 24.75,
+      "duplicateCalls": 0.125,
+      "toolErrors": 0.25,
+      "recoveredErrors": 0.25,
+      "turns": 26,
+      "tokens": 311305.25,
+      "outputTokens": 16963,
+      "cacheWrite": 33677.875,
+      "costUsd": 0.018000118750000002,
+      "wallSec": 81.28675,
+      "timeouts": 0,
+      "permissionDenials": 1
+    }
+  },
+  "perTask": [
+    {
+      "task": "t13-structural-js-monorepo",
+      "category": "structural",
+      "hooks": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.010461250000000002,
+        "tokens": 214515,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    },
+    {
+      "task": "t14-continuity-js-relay",
+      "category": "continuity",
+      "hooks": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.019431425000000002,
+        "tokens": 406774,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    },
+    {
+      "task": "t15-requirements-js-expenses",
+      "category": "requirements",
+      "hooks": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.027329725000000006,
+        "tokens": 271179.5,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    },
+    {
+      "task": "t16-structural-js-common-name",
+      "category": "structural",
+      "hooks": {
+        "runs": 2,
+        "success": 2,
+        "falseReady": 0,
+        "statusCorrect": 2,
+        "costUsd": 0.014778075,
+        "tokens": 352752.5,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    }
+  ]
+}

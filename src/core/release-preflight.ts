@@ -241,7 +241,6 @@ export async function runReleasePreflight(
   const statusReport = path.join(resolvedRoot, ".soturail", "status", "latest.json");
   const localReport = path.join(resolvedRoot, ".soturail", "reports", "latest.json");
   const dashboardArtifact = path.join(resolvedRoot, ".soturail", "dashboard", "index.html");
-  const observabilityTimeline = path.join(resolvedRoot, ".soturail", "observability", "timeline.json");
   const mcpReportResources = path.join(resolvedRoot, ".soturail", "mcp", "report-resources.json");
   addGate(
     gates,
@@ -296,7 +295,7 @@ export async function runReleasePreflight(
       : "report safety unavailable",
     true
   );
-  const jsonArtifacts = [statusReport, localReport, benchReport, nativeCandidates, baselineReport, observabilityTimeline, mcpReportResources];
+  const jsonArtifacts = [statusReport, localReport, benchReport, nativeCandidates, baselineReport, mcpReportResources];
   const invalidJsonArtifacts = (await Promise.all(jsonArtifacts.map(async (artifact) => ({
     artifact,
     exists: existsSync(artifact),
@@ -333,14 +332,6 @@ export async function runReleasePreflight(
     "static dashboard artifact",
     existsSync(dashboardArtifact),
     existsSync(dashboardArtifact) ? path.relative(resolvedRoot, dashboardArtifact) : "missing; run soturail dashboard build",
-    false
-  );
-  addGate(
-    gates,
-    "observability_timeline",
-    "observability timeline artifact",
-    existsSync(observabilityTimeline),
-    existsSync(observabilityTimeline) ? path.relative(resolvedRoot, observabilityTimeline) : "missing; run soturail obs collect",
     false
   );
   addGate(

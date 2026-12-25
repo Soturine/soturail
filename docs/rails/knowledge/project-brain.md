@@ -1,5 +1,7 @@
 # Project Brain
 
+> **Deprecated since 1.9.** `soturail brain` keeps working and may be removed in 2.0. The scan only repeats facts that are in the code. Keep decisions with [`soturail memory`](../context/memory-rail.md), whose records become stale when the linked file changes.
+
 v1.0.0 treats Project Brain suspect/stale counts as evidence freshness warnings. High counts mean the local brain may need refresh; they do not necessarily mean the code is broken.
 
 Recommended v1 refresh commands:

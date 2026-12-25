@@ -167,8 +167,6 @@ status: approved
 
 ## Relationship With Project Brain
 
-Project Brain can read approved memory summaries during `brain scan` and include only safe memory in agent briefs.
-
 Rules:
 
 - private or pending memory stays local;

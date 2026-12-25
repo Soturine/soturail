@@ -5,6 +5,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import type { HarnessFailureRecord } from "./harness-rail.js";
+import { readApprovedMemory } from "./approved-memory.js";
+import { recordedChecks } from "./evidence-provenance.js";
 import { nativeStatus } from "./native-candidates.js";
 import { readBrainCounts } from "./project-brain.js";
 import { redactText } from "./report-redaction.js";
@@ -73,6 +75,13 @@ export interface SotuRailStatus {
   agents: {
     readiness: StatusLevel;
   };
+  /** Checks that ran through "soturail run", and what they say about the files as they are now. */
+  checks: Array<{ command: string; result: "passed" | "failed" | "outdated"; rawId: string }>;
+  activeFeature: string | null;
+  handoff: string | null;
+  staleMemory: number;
+  /** False in every project except SotuRail's own repository. Its release, brain, eval and bench facts mean nothing elsewhere. */
+  selfRepository: boolean;
   warnings: string[];
   nextCommands: string[];
 }
@@ -104,6 +113,13 @@ export async function buildStatus(root = process.cwd()): Promise<{ status: SotuR
   const harnessFailures = await readJsonl<HarnessFailureRecord>(paths.harnessFailuresFile).catch(() => []);
   const diagramValidationPath = path.join(paths.diagramsDir, "validation.json");
   const agentExports = existsSync(paths.agentExportsDir);
+  const selfRepository = projectName === "soturail";
+  const checks = (await recordedChecks(resolvedRoot).catch(() => [])).map(({ command, status: state, rawId }) => (
+    { command, rawId, result: state === "verified" ? "passed" as const : state === "blocked" ? "failed" as const : "outdated" as const }
+  ));
+  const features = await readJson(paths.featureListFile);
+  const active = Array.isArray(features.features) ? features.features.find((item) => item?.id === features.active) : undefined;
+  const handoffWritten = /^## Current objective$/m.test(await fs.readFile(paths.sessionHandoffFile, "utf8").catch(() => ""));
   const status: SotuRailStatus = {
     schemaVersion: "soturail.status.v1",
     createdAt: new Date().toISOString(),
@@ -118,7 +134,7 @@ export async function buildStatus(root = process.cwd()): Promise<{ status: SotuR
       packageVersion,
       cliVersion: SOTURAIL_VERSION,
       releaseNotesPath: releaseNotes,
-      releaseCheck: releaseStatus(packageVersion, releaseNotesExists, dirty)
+      releaseCheck: selfRepository ? releaseStatus(packageVersion, releaseNotesExists, dirty) : "unknown"
     },
     brain: {
       claims: brainCounts?.claims ?? numberAt(brainDoctor, ["counts", "claims"]),
@@ -162,6 +178,11 @@ export async function buildStatus(root = process.cwd()): Promise<{ status: SotuR
     agents: {
       readiness: agentExports ? "passed" : "unknown"
     },
+    checks,
+    activeFeature: typeof active?.title === "string" ? active.title : null,
+    handoff: handoffWritten ? relativeToRoot(resolvedRoot, paths.sessionHandoffFile).replace(/\\/g, "/") : null,
+    staleMemory: (await readApprovedMemory(resolvedRoot, { includeStale: true }).catch(() => [])).filter((entry) => entry.stale).length,
+    selfRepository,
     warnings: [],
     nextCommands: []
   };
@@ -191,6 +212,11 @@ export function renderStatusMarkdown(status: SotuRailStatus): string {
     `- gitCommit: ${status.project.gitCommit}`,
     `- dirty: ${status.project.dirty}`,
     "",
+    "## Work",
+    "",
+    ...workLines(status),
+    "",
+    ...(status.selfRepository ? [
     "## Release",
     "",
     `- packageVersion: ${status.release.packageVersion}`,
@@ -209,7 +235,8 @@ export function renderStatusMarkdown(status: SotuRailStatus): string {
     `- harness: failures=${status.harness.failures}`,
     `- diagram: ${status.diagram.validation}`,
     `- agents: ${status.agents.readiness}`,
-    "",
+    ""
+    ] : []),
     ...(status.brain.brainStatus === "needs_refresh" || status.brain.brainStatus === "warning" ? [
       "Brain note: High suspect/stale counts mean the brain evidence may be old. They do not necessarily mean the code is broken.",
       ""
@@ -221,40 +248,28 @@ export function renderStatusMarkdown(status: SotuRailStatus): string {
   ].join("\n");
 }
 
+function workLines(status: SotuRailStatus): string[] {
+  const describe = { passed: "passed on the current files", failed: "FAILED", outdated: "ran before the last change; run it again" };
+  return [
+    `- uncommitted changes: ${status.project.dirty ? "yes" : "no"}`,
+    ...(status.checks.length > 0 ? status.checks.map((check) => `- check \`${check.command}\`: ${describe[check.result]} (soturail expand ${check.rawId})`) : ["- checks: none recorded; record one with soturail run --summary-only -- <command>"]),
+    ...(status.workflow.activeWorkflow ? [`- active workflow: ${status.workflow.activeWorkflow}`] : []),
+    ...(status.activeFeature ? [`- active feature: ${status.activeFeature}`] : []),
+    ...(status.handoff ? [`- handoff of the last session: ${status.handoff}`] : [])
+  ];
+}
+
 export function renderStatusAgent(status: SotuRailStatus): string {
   const warnings = status.warnings;
   return [
     "# Current Project Status",
     "",
-    `Version: ${status.version}`,
-    `Release readiness: ${status.release.releaseCheck}`,
-    `Brain status: ${status.brain.brainStatus}`,
-    `Git commit: ${status.project.gitCommit}`,
+    `SotuRail ${status.version}; commit ${status.project.gitCommit}`,
     "",
-    "## Warnings",
-    "",
-    ...(warnings.length > 0 ? warnings.map((warning) => `- ${warning}`) : ["- none"]),
-    ...(status.brain.brainStatus === "needs_refresh" ? [
-      "",
-      "High suspect/stale counts mean the brain evidence may be old. They do not necessarily mean the code is broken."
-    ] : []),
-    "",
-    "## Safe Next Commands",
-    "",
-    ...status.nextCommands.map((command) => `- ${command}`),
-    "",
-    "## Do Not Do",
-    "",
-    "- Do not upload local reports or telemetry.",
-    "- Do not publish unless release checks pass and the working tree is clean.",
-    "- Do not expose raw logs, .env files or tokens to agents.",
-    "",
-    "## Evidence Paths",
-    "",
-    `- status: .soturail/status/latest.json`,
-    `- eval: ${status.eval.latestReport}`,
-    `- bench: ${status.bench.latestReport}`,
-    `- baseline: ${status.baseline.latestReport}`,
+    ...workLines(status),
+    ...(status.selfRepository ? [`- release readiness: ${status.release.releaseCheck}`] : []),
+    ...(warnings.length > 0 ? ["", "## Warnings", "", ...warnings.map((warning) => `- ${warning}`)] : []),
+    ...(status.nextCommands.length > 0 ? ["", "## Next Commands", "", ...status.nextCommands.map((command) => `- ${command}`)] : []),
     ""
   ].join("\n");
 }
@@ -272,27 +287,30 @@ function doctorStatus(value: Record<string, unknown>): StatusLevel {
 }
 
 function nextCommands(status: SotuRailStatus): string[] {
-  const commands = ["soturail status --md", "soturail report build"];
-  if (status.eval.latestReport === "missing") commands.push("soturail eval run --suite brain");
-  if (status.bench.latestReport === "missing") commands.push("soturail bench run --suite brain");
-  if (status.native.candidates === 0) commands.push("soturail native candidates");
-  if (status.baseline.latestReport === "missing") commands.push("soturail self baseline --check");
-  if (status.brain.doctor === "unknown") commands.push("soturail brain doctor --repair-plan");
-  if (status.brain.brainStatus === "needs_refresh" || status.brain.brainStatus === "warning") {
-    commands.push(...brainRefreshCommands());
+  const commands: string[] = [];
+  if (status.staleMemory > 0) commands.push("soturail memory list --approved");
+  if (status.brain.claims > 0 && (status.brain.brainStatus === "needs_refresh" || status.brain.brainStatus === "warning")) commands.push(...brainRefreshCommands());
+  if (status.selfRepository) {
+    if (status.eval.latestReport === "missing") commands.push("soturail eval run --suite brain");
+    if (status.bench.latestReport === "missing") commands.push("soturail bench run --suite brain");
+    if (status.baseline.latestReport === "missing") commands.push("soturail self baseline --check");
   }
-  commands.push("soturail dashboard build");
   return [...new Set(commands)];
 }
 
 function statusWarnings(status: SotuRailStatus): string[] {
+  const failed = status.checks.filter((check) => check.result === "failed").length;
   return [
-    status.project.dirty ? "Working tree is dirty; avoid release/publish until clean." : "",
-    status.release.releaseCheck !== "passed" ? `Release readiness is ${status.release.releaseCheck}.` : "",
-    status.brain.doctor !== "passed" ? `Brain doctor is ${status.brain.doctor}.` : "",
+    failed > 0 ? `${failed} recorded check(s) failed on the last run.` : "",
+    status.staleMemory > 0 ? `${status.staleMemory} approved memory record(s) are stale: a linked file changed or was deleted.` : "",
+    status.harness.failures > 0 ? `${status.harness.failures} harness failure(s) recorded.` : "",
     status.brain.brainStatus === "needs_refresh" ? "Brain evidence needs refresh; suspect/stale records may be old rather than broken code." : "",
-    status.eval.failed > 0 ? `Eval has ${status.eval.failed} failures.` : "",
-    status.baseline.signalsFailed > 0 ? `Baseline has ${status.baseline.signalsFailed} failed signals.` : ""
+    ...(status.selfRepository ? [
+      status.project.dirty ? "Working tree is dirty; avoid release/publish until clean." : "",
+      status.release.releaseCheck !== "passed" ? `Release readiness is ${status.release.releaseCheck}.` : "",
+      status.eval.failed > 0 ? `Eval has ${status.eval.failed} failures.` : "",
+      status.baseline.signalsFailed > 0 ? `Baseline has ${status.baseline.signalsFailed} failed signals.` : ""
+    ] : [])
   ].filter(Boolean);
 }
 
@@ -307,7 +325,6 @@ export function brainRefreshStatus(status: SotuRailStatus): BrainStatus {
 export function brainRefreshCommands(): string[] {
   return [
     "soturail brain stale --repair-plan",
-    "soturail reverse claims ./src",
     "soturail brain consolidate --dry-run",
     "soturail brain doctor --repair-plan"
   ];

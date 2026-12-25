@@ -41,9 +41,11 @@ describe("v1.1.0 host compatibility rail", () => {
     expect(result.written.some((file) => file.includes(".soturail"))).toBe(true);
     expect(existsSync(legacy)).toBe(true);
     expect(existsSync(modern)).toBe(true);
-    expect(text).toContain("local-first Context OS");
-    expect(text).toContain("not a cloud gateway");
-    expect(text).toContain("MCP host manifest");
+    expect(text).toContain("soturail run --summary-only");
+    expect(text).toContain("require human approval");
+    expect(text).toContain("host manifest");
+    // Commands about SotuRail itself cost an agent time in any other project.
+    expect(text).not.toMatch(/soturail (?:self|release|brain|obs|reverse|tasklet|eval|bench)\b/);
     expect(text).not.toContain(".soturail/raw");
     expect(text).not.toMatch(/\b(SoturAI|trading|backtest)\b/i);
   });
