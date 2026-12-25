@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
-  <title id="title">SotuRail fox logo</title>
-  <desc id="desc">A friendly minimal orange fox head with subtle circuit-like context rails underneath.</desc>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M88 92 118 28l37 43h10l37-43 30 64-18 65c-9 32-32 49-54 49s-45-17-54-49L88 92Z" fill="#f97316" stroke="#7c2d12" stroke-width="8"/>
-    <path d="M118 28 129 89 88 92Z" fill="#fb923c" stroke="#7c2d12" stroke-width="7"/>
-    <path d="M202 28 191 89l41 3Z" fill="#fb923c" stroke="#7c2d12" stroke-width="7"/>
-    <path d="M117 104c18-16 68-16 86 0l-10 41c-6 23-21 36-33 36s-27-13-33-36l-10-41Z" fill="#fff7ed" stroke="#fed7aa" stroke-width="4"/>
-    <path d="M139 117c0 6-5 11-11 11s-11-5-11-11 5-11 11-11 11 5 11 11Zm64 0c0 6-5 11-11 11s-11-5-11-11 5-11 11-11 11 5 11 11Z" fill="#111827" stroke="none"/>
-    <path d="M151 138h18l-9 9-9-9Z" fill="#111827" stroke="none"/>
-    <path d="M143 160c11 8 23 8 34 0" stroke="#7c2d12" stroke-width="6"/>
-    <path d="M76 196h168M103 210h114" stroke="#38bdf8" stroke-width="6"/>
-    <path d="M116 186v31M160 184v33M204 186v31" stroke="#0f766e" stroke-width="4"/>
-    <circle cx="76" cy="196" r="5" fill="#38bdf8" stroke="none"/>
-    <circle cx="244" cy="196" r="5" fill="#38bdf8" stroke="none"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -4 128 128" role="img" aria-labelledby="title desc"><title id="title">SotuRail fox</title><desc id="desc">A fox shaped as the letter S, with railway sleepers along its body.</desc><style>.i{fill:#10243a}@media (prefers-color-scheme:dark){.i{fill:#f3f9f5}}</style><path d="M74 28.5C48 19 25.5 29 26.5 47.5 28.5 69 93 61 95 86 96.5 108 62 115.5 36 105" fill="none" stroke="#f26419" stroke-width="22.5"/><path class="ties" d="M66 26.5C44 20 26 30 26.5 47.5 28.5 69 93 61 95 86 96 104 70 111 46.5 107.7" fill="none" stroke="#f3f9f5" stroke-width="9.5" stroke-dasharray="4.2 6.3" stroke-dashoffset="-4"/><path d="M44.5 96.5C29 91 18 90 8.5 79.5 6.8 77.8 4.6 78.6 4.5 81 4.4 101 17 116.5 40.5 118.2Z" class="i"/><path d="M64 15.5 73.5 14.5 73 4Q73.2 1.2 75.6 2.9L87.5 12.5 95.2 1.9Q97.2-.3 98.2 2.6L103.5 19.5 122.5 33.2Q127 37 123.5 41.5 121.5 43.5 118 44L96 48.7C84 51 80 43.5 68 39Z" fill="#f26419"/><path d="M116.8 29.1 122.5 33.2Q127 37 123.5 41.5 121.8 43.3 119 43.8 113.5 38 116.8 29.1Z" fill="#8f3208"/><circle cx="97" cy="29.5" r="4" fill="#10243a"/></svg>

@@ -79,7 +79,15 @@ export const how = {
     "The agent understands language. SotuRail deals only with facts it can prove.",
     "O agente entende a linguagem. O SotuRail lida só com fatos que consegue provar."
   ),
-  choose: t("Choose a stop to see what happens there.", "Escolha uma parada para ver o que acontece nela."),
+  choose: t("Follow the ticket, or choose a stop.", "Acompanhe o bilhete ou escolha uma parada."),
+  ticket: {
+    label: t("Example of a change that went through the five stops", "Exemplo de uma mudança que passou pelas cinco paradas"),
+    goal: [t("Goal", "Objetivo"), t("10% off at checkout", "10% de desconto na compra")],
+    change: [t("Change", "Mudança"), "return sum - sum * 0.10;"],
+    steps: [t("Steps", "Passos"), "soturail-change"],
+    evidence: [t("Evidence", "Evidência"), t("npm test passed on {hash}", "npm test passou em {hash}")],
+    verdict: [t("Verdict", "Veredito"), t("Ready", "Pronto")]
+  },
   stops: [
     { name: t("You ask", "Você pede"), text: t(
       "Talk to your agent as usual, in any language. You own the goal, the product decisions and the final approval.",
@@ -107,6 +115,7 @@ export const uses = {
     "A saída de terminal abaixo é real. Ela vem da versão atual, que roda em um pequeno projeto de exemplo sempre que este site é gerado."
   ),
   edited: t("You edit {file}", "Você edita {file}"),
+  replay: t("Play again", "Repetir"),
   agentRuns: t("The agent tries", "O agente tenta"),
   items: [
     { scene: "freshness", name: t("Knows if a passing test still counts", "Sabe se um teste aprovado ainda vale"), text: t(
@@ -184,6 +193,7 @@ export const commands = {
   title: t("Every command", "Todos os comandos"),
   lead: t("Your agent uses these for you. They are also there for people, CI and diagnostics.", "O agente usa estes comandos por você. Eles também servem para pessoas, CI e diagnóstico."),
   search: t("Search commands", "Buscar comandos"),
+  key: t("Press {key} to search", "Aperte {key} para buscar"),
   count: t("{n} commands", "{n} comandos"),
   one: t("1 command", "1 comando"),
   none: t("No command matches. Try a shorter word.", "Nenhum comando corresponde. Tente uma palavra mais curta."),

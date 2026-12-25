@@ -1,4 +1,9 @@
-# SotuRail
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Soturine/soturail/main/docs/assets/soturail-logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/Soturine/soturail/main/docs/assets/soturail-logo.svg" alt="SotuRail" width="340">
+  </picture>
+</h1>
 
 [![npm](https://img.shields.io/npm/v/soturail)](https://www.npmjs.com/package/soturail)
 [![CI](https://github.com/Soturine/soturail/actions/workflows/ci.yml/badge.svg)](https://github.com/Soturine/soturail/actions/workflows/ci.yml)
