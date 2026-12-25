@@ -2,6 +2,29 @@
 
 Every historical theme and every open item of the [tracker](../roadmap/verified-control-plane-implementation-tracker.md), checked against the code that becomes v1.9. It replaces the statuses in the [reconciliation of October](historical-roadmap-reconciliation-2026-10-18.md), which stays as history with the original commitments.
 
+## Update of 2026-12-25
+
+The owner asked for the partial and pending items to be finished. The tables below stay as they were written on 2026-12-24, apart from the removals; these rows replace theirs.
+
+| ID | New status | What was done | Limits |
+|---|---|---|---|
+| H02 | Implemented | Free places go to files that the matched ones import. The 16 benchmark tasks give the check: does the list of 10 hold the files that the solution changes? | All of them in projects of up to 9 files; 4 of 6 on 83 files and 4 of 13 on 204. Not shown to help an agent. Frozen |
+| H05 | Implemented | `format table` writes a list of records with the field names once and checks that nothing was lost | Not measured with agents |
+| H12 | Implemented | A contract can be made from a spec (`contract create --spec`) and notices when it changes. Specs keep the prose, contracts the verification | The headings of the template are needed |
+| H29 | Closed | The host sees its own cost and limits. SotuRail does not, so a warning from it would be a guess | — |
+| H35, OUT-001 | Implemented | `contract outcome` and `contract outcomes`, linked to the receipt | A report by whoever writes it, never evidence |
+| H36, CON-002 | Implemented | Decisions with reasons and open questions in the contract. An open question blocks readiness | A list, not a graph |
+| MCP-SKL | Implemented, no host yet | Checked in Claude Code 2.1.317: it connects and uses the tools, but does not support the Skills extension | Codex, Cursor and Gemini were not checked |
+| H09 | Implemented | The reminder of the hook was seen in a real Claude Code session, in print mode: it appeared once and the agent said that the change was not verified | One session |
+| H42 | Implemented, last step open | A tag asks for the npm publication and the owner approves it on GitHub | Needs the trust set on npm, then a first release |
+| H34 | Deferred, as before | No stored format changed in an incompatible way, also not in this round, so there is nothing to migrate | — |
+
+**Codex, measured again.** 12 small tasks, once with and once without the Skills of 2.0.0 ([report](../../benchmarks/agent-qualification/results/codex-2.0.0-20261225.report.md)): 11 of 12 solved in both cases, with the same task failed in both, and 123,524 tokens on average against 90,521. That is 1.36 times, where October had 2.2 to 2.6 times. The shorter instructions are the likely reason, but the Codex version changed too, and one run of each task does not separate the two.
+
+Totals now: 28 implemented, 0 partial, 1 deferred, 3 removed, 1 partly removed and 9 closed.
+
+Also done: Dependabot alerts are on, `agents install` adds a block and keeps the rest of the file, and commander, TypeScript and Vitest are on newer major versions.
+
 **How to read it**
 
 - *Consumer* is who uses the result today. "None seen" means that no recorded agent run and no other code depends on it. The benchmark tasks are not all the uses there are.

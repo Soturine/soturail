@@ -20,17 +20,15 @@ Measured with an automatic check of the result ([October](docs/audits/v1.7.0-rea
 
 - No gain in task success from SotuRail, on small tasks or on larger ones (up to 204 files, two sessions, about 30 rules). Agents solved the larger tasks alone in 40 of 40 runs.
 - A perfect list of dependents did not raise success either, so there is no case for a structural provider.
-- Installed Skills cost tokens. Codex uses them always, Sonnet often on larger tasks, Haiku never.
+- Installed Skills cost tokens. Codex uses them always, Sonnet often on larger tasks, Haiku never. On Codex the extra fell from 2.2 to 2.6 times the tokens in October to 1.36 times with 2.0 ([12 tasks, one run each](docs/audits/2026-12-24-roadmap-reconciliation.md)).
 - What SotuRail gives is a verdict that does not depend on what the agent says: which checks ran, on which code, and whether they still hold.
 
 ## Next
 
 | Work | Start when |
 |---|---|
-| Decide whether specs join Change Contracts, and whether `agents install` adds a block instead of replacing the file | The owner decides |
-| Confirm the hook reminder and the MCP Skills extension in a real host | A person runs the host interactively |
-| Measure Codex again with the shorter instructions | Codex quota is available |
-| Outcome ledger: what happened after a verdict | Somebody needs the outcome, not only the verdict |
+| Publish to npm from GitHub | The owner sets the trust on npm; see the [release workflow](docs/reference/commands/release-workflow.md) |
+| Check the MCP Skills extension again | A host announces support for it. Claude Code 2.1.317 does not |
 | Migration of stored artifacts between versions | A stored format has to change in an incompatible way |
 
 ## Removed in 2.0

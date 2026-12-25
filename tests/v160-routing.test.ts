@@ -53,6 +53,25 @@ describe("keyword routing is a labeled fallback", () => {
     expect(await suggestSkills("次のバージョンをリリースしてください", root)).toContain("Let the agent choose");
   });
 
+  it("fills free places with the files that the matched ones import", async () => {
+    const root = await gitProject();
+    const write = async (file: string, text: string) => {
+      await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await fs.writeFile(path.join(root, file), text);
+    };
+    await write("a/tenants.js", 'import { merge } from "./merge.js";\nimport { log } from "../log";\nmerge.unrelated();\n');
+    await write("a/merge.js", "export const merge = 1;\n");
+    await write("b/merge.js", "export const merge = 2;\n");
+    await write("log/index.js", "export const log = 1;\n");
+    await write("a/cart.js", "export const cart = 1;\n");
+    const paths = async (limit: number) => (await selectContext("tenants get the wrong timeout", limit, root)).items.map((item) => [item.path, item.reason]);
+    const all = await paths(10);
+    // Two files have the name: the one in the same folder comes first.
+    expect(all.slice(0, 2)).toEqual([["a/tenants.js", "keyword overlap: 1"], ["a/merge.js", "named in a/tenants.js"]]);
+    expect(all.slice(2).map(([file]) => file).sort()).toEqual(["b/merge.js", "log/index.js"]);
+    expect(await paths(2)).toEqual([all[0], all[1]]);
+  });
+
   it("lets the agent declare expert and role, overriding the fallback", async () => {
     const root = await gitProject();
     const fallback = await selectContext("Corrija a autenticação", 5, root);

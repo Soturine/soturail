@@ -16,7 +16,7 @@ soturail skills migrate <v1.5 pack>
 
 ## MCP Skills extension
 
-The MCP server offers the bundled Skills through the official extension `io.modelcontextprotocol/skills` ([SEP-2640](https://modelcontextprotocol.io/seps/2640-skills-extension)): `skills/list` and `skill://<name>/…` resources. Project skills are not served there, because nobody vetted them for the host; they remain visible through `soturail.skills.list`. Which hosts load extension Skills has not been verified here.
+The MCP server offers the bundled Skills through the official extension `io.modelcontextprotocol/skills` ([SEP-2640](https://modelcontextprotocol.io/seps/2640-skills-extension)): `skills/list` and `skill://<name>/…` resources. Project skills are not served there, because nobody vetted them for the host; they remain visible through `soturail.skills.list`. Checked on 2026-12-25 with Claude Code 2.1.317: it connects and uses the tools, but does not announce support for the extension, so these Skills do not appear among its own. There the agent reads them with `soturail.skills.list`, or you install them with `skills export --install`.
 
 ## v1.6 direction
 

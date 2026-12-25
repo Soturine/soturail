@@ -131,16 +131,19 @@ npm run release:publish -- X.Y.Z
 Remove-Item Env:NPM_CONFIG_OTP
 ```
 
-## Trusted publishing (prepared, not active)
+## Publish from GitHub
 
-`.github/workflows/npm-publish.yml` publishes without a token. It takes the tarball that Release Provenance built for a tag, verifies its GitHub attestation and publishes those bytes; npm then adds provenance by itself. It does nothing until the owner configures it once:
+`.github/workflows/npm-publish.yml` publishes without a token. When a version tag is pushed, Release Provenance builds and signs the package and then starts this workflow, which waits for an approval in the environment `npm`. After the approval it verifies the attestation and publishes those same bytes; npm adds provenance by itself.
 
-1. On npmjs.com, open the settings of `soturail` and add a trusted publisher: GitHub Actions, organization or user `Soturine`, repository `soturail`, workflow `npm-publish.yml`, environment `npm`.
-2. On GitHub, create the environment `npm` and add yourself as a required reviewer, so that nothing is published without an approval.
-3. Publish the next version within two days, because an unused configuration expires: push the tag, wait for Release Provenance, then run `gh workflow run npm-publish.yml --ref vX.Y.Z`.
-4. After it works, choose "Require two-factor authentication and disallow tokens" for the package on npmjs.com.
+To release: push the tag, open the run on the Actions page, choose "Review deployments" and approve. If the run was rejected or failed, start it again with `gh workflow run npm-publish.yml --ref vX.Y.Z`.
 
-The verification step was tested on the v1.7.1 artifact: it accepts the right tag and refuses another tag or a changed file. The complete workflow has not run. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers), checked on 2026-12-24.
+The environment exists since 2026-12-25. It accepts only `v*` tags and the owner approves. The other half is done once by an owner of the npm package, who confirms with two-factor authentication:
+
+```bash
+npx npm@latest trust github soturail --repo Soturine/soturail --file npm-publish.yml --env npm --allow-publish
+```
+
+The same can be done on npmjs.com, in the settings of `soturail`: trusted publisher, GitHub Actions, `Soturine/soturail`, workflow `npm-publish.yml`, environment `npm`. Publish the next version within two days, because an unused configuration expires. After the first publication works, choose "Require two-factor authentication and disallow tokens" for the package. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers).
 
 ## Protection of `main` and version tags
 

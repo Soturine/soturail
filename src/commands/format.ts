@@ -5,6 +5,7 @@ import { redactSource } from "../core/report-redaction.js";
 import { isResponseMode, type ResponseMode } from "../core/response-policy.js";
 import { reduceAgentResponse } from "../compressors/agent-response-reducer.js";
 import { compareFormats, renderFormatCompare } from "../core/format-compare.js";
+import { toJsonTable } from "../core/json-table.js";
 import { readProjectFile } from "../core/workspace-guard.js";
 
 export interface FormatOptions {
@@ -55,6 +56,17 @@ export function registerFormatCommand(program: Command): void {
     .argument("<input-file>", "Input file")
     .action(async (file: string) => {
       process.stdout.write(renderFormatCompare(await compareFormats(file)));
+    });
+
+  format
+    .command("table")
+    .description("Print a JSON list of records as a table: field names once, then one line per record. Nothing is lost.")
+    .argument("<input-file>", "JSON file")
+    .option("--key <name>", "Use the list in this field of the JSON object")
+    .action(async (file: string, options: { key?: string }) => {
+      const table = toJsonTable(redactSource((await readProjectFile(file)).content.toString("utf8"), file).text, options.key);
+      process.stdout.write(table.text);
+      process.stderr.write(`${table.rows} records, estimated tokens: ${table.tokens.input} as they were, ${table.tokens.minified} as JSON without spaces, ${table.tokens.table} as a table\n`);
     });
 
   format.action(async (file: string | undefined, options: FormatOptions) => {

@@ -10,6 +10,7 @@ export const REASON_CODES = [
   "check_failed",
   "check_asserted_without_evidence",
   "criterion_unsatisfied",
+  "question_open",
   "runtime_evidence_required",
   "independent_review_required",
   "human_approval_required",

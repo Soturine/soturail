@@ -34,7 +34,7 @@ Default exports are written under both `.soturail/agents/<agent>/` and `.soturai
 ## Safe Defaults
 
 - Install commands support `--dry-run`.
-- Existing project files get `.soturail.bak` backups before modification.
+- Existing project files get `.soturail.bak` backups before the first modification.
 - Unknown global app config locations are not modified.
 - Antigravity support is prompt-only/context-pack unless a stable local config format is reviewed.
 - SotuRail does not enable arbitrary shell execution through MCP.
@@ -100,7 +100,9 @@ Then apply only after review:
 soturail agents install --agent claude --backup --yes
 ```
 
-Real installs remain project-local and backup-first.
+Real installs remain project-local.
+
+`AGENTS.md`, `CLAUDE.md` and `GEMINI.md` also hold your own instructions, so SotuRail owns only the block between `<!-- soturail:begin -->` and `<!-- soturail:end -->`. Installing again replaces that block and nothing else. `agents uninstall` takes it out and keeps your later edits. The first install in an existing file still makes a backup. Up to 2.0 the command replaced the whole file: if that happened to you, your text is in the `.soturail.bak` file beside it.
 
 ## Doctor Guidance
 

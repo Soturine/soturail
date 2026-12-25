@@ -38,7 +38,8 @@ SotuRail v1.0.0 froze the first stable local command surface. v1.1–v1.5 added 
 - `soturail skills init|list|validate`
 - `soturail capabilities list|describe`
 - `soturail candidates record|list`
-- `soturail contract create|verify|revise|attest`
+- `soturail contract create|verify|revise|attest|receipts`
+- `soturail contract outcome|outcomes`
 - `soturail skills discover|describe|migrate`
 - `soturail skills export`
 - `soturail mcp smoke`

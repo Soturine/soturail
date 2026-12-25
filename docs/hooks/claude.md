@@ -23,6 +23,7 @@ The notes live in `.soturail/hooks/sessions/`, which Git ignores. They hold file
 - The guard matches command text. It stops common accidents, not a determined bypass, and it does not replace Claude Code permissions.
 - The reminder is not evidence and does not affect readiness. It sees edits made with the edit tools, not files changed by a shell command.
 - It does not judge whether the executed command was the right check or whether it passed.
+- Seen in Claude Code 2.1.317 on 2026-12-25: after an edit without a check, the reminder appeared once, and the agent told the user that the change was not verified.
 - Effect: in 10 repetitions of one task with Claude Haiku, the hooks recorded events correctly, raised no false alarm and cost about 4% more. The agent always verified its work without them too, so no benefit was shown.
 
 If you installed the hooks with SotuRail 1.8.0 or earlier, install them again. The old scripts miss forms such as `/bin/rm -rf` and `xargs rm -rf`; those of 1.7 also did not run in projects with `"type": "module"`.

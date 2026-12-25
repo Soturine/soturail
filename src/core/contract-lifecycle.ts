@@ -115,18 +115,23 @@ export async function reviseChangeContract(previous: ChangeContract, changes: Pa
   const previousRevision = previous.revision ?? 1;
   const nextRevision = (await latestRevision(previous.id, root)) + 1;
   const keepSources = (previous.foundationSources ?? []).map((item) => item.path);
+  const acceptanceCriteria = changes.acceptanceCriteria ?? previous.acceptanceCriteria;
+  // A check mapped to a criterion that is gone would go on blocking the change.
+  const criteriaEvidence = Object.fromEntries(Object.entries({ ...previous.criteriaEvidence, ...changes.criteriaEvidence }).filter(([criterion]) => acceptanceCriteria.includes(criterion)));
+  const openQuestions = changes.openQuestions ?? previous.openQuestions ?? [];
   const input: ChangeContractInput = {
     id: previous.id,
     title: changes.title ?? previous.title,
     intent: changes.intent ?? previous.intent,
     risk: changes.risk ?? previous.risk,
     decisions: changes.decisions ?? previous.decisions,
-    acceptanceCriteria: changes.acceptanceCriteria ?? previous.acceptanceCriteria,
+    acceptanceCriteria,
+    ...(openQuestions.length ? { openQuestions } : {}),
     requiredChecks: changes.requiredChecks ?? previous.requiredChecks,
     evidencePolicy: changes.evidencePolicy ?? previous.evidencePolicy,
     ...(changes.scope ?? previous.scope ? { scope: changes.scope ?? previous.scope ?? [] } : {}),
     ...(changes.runtimeChecks ?? previous.runtimeChecks ? { runtimeChecks: changes.runtimeChecks ?? previous.runtimeChecks ?? [] } : {}),
-    ...(changes.criteriaEvidence ?? previous.criteriaEvidence ? { criteriaEvidence: changes.criteriaEvidence ?? previous.criteriaEvidence ?? {} } : {}),
+    ...(Object.keys(criteriaEvidence).length ? { criteriaEvidence } : {}),
     ...((changes.sources ?? keepSources).length ? { sources: changes.sources ?? keepSources } : {})
   };
   const contract = await createChangeContract(input, root, {
@@ -254,6 +259,17 @@ async function currentReceipts(contract: ChangeContract, fingerprint: string, ro
     if (receipt.contractRevision === (contract.revision ?? 1) && receipt.contractFoundationDigest === digest && receipt.workspaceFingerprint === fingerprint) receipts.push(receipt);
   }
   return receipts;
+}
+
+/** The newest revision of each contract in the project. Files that are not contracts are ignored. */
+export async function listContracts(root = process.cwd()): Promise<ChangeContract[]> {
+  const dir = getWorkspacePaths(root).contractsDir;
+  const newest = new Map<string, ChangeContract>();
+  for (const entry of (await fs.readdir(dir).catch(() => [] as string[])).filter((name) => name.endsWith(".json")).sort()) {
+    const parsed = ChangeContractSchema.safeParse(await fs.readFile(path.join(dir, entry), "utf8").then((raw) => JSON.parse(raw) as unknown).catch(() => null));
+    if (parsed.success && (parsed.data.revision ?? 1) >= (newest.get(parsed.data.id)?.revision ?? 1)) newest.set(parsed.data.id, parsed.data);
+  }
+  return [...newest.values()];
 }
 
 async function latestRevision(id: string, root: string): Promise<number> {

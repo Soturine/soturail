@@ -4,6 +4,8 @@ import type { Command } from "commander";
 import { artifactStore } from "../core/artifact-store.js";
 import { ensureWorkspace, getWorkspacePaths, relativeToRoot, writeFileIfMissing } from "../core/config.js";
 import { stableSlug } from "../core/rail-utils.js";
+import { listContracts } from "../core/contract-lifecycle.js";
+import { hasPlaceholders, SPEC_PLACEHOLDERS } from "../core/spec-source.js";
 import { WorkspaceGuard } from "../core/workspace-guard.js";
 
 function slugify(input: string): string {
@@ -43,7 +45,7 @@ Status: Draft
 
 ## User Need
 
-Describe the user-facing problem and the smallest verifiable outcome.
+${SPEC_PLACEHOLDERS.need}
 
 ## Functional Requirements
 
@@ -53,8 +55,7 @@ Describe the user-facing problem and the smallest verifiable outcome.
 
 ## Acceptance Criteria
 
-- Given the feature is used, then the user can inspect the result.
-- Given a failure occurs, then the user receives a recoverable explanation.
+${SPEC_PLACEHOLDERS.criteria.map((item) => `- ${item}`).join("\n")}
 `,
     "plan.md": `# Plan: ${title}
 
@@ -176,11 +177,14 @@ export async function specStatus(root = process.cwd()): Promise<string> {
     return "No specs found. Run soturail spec new \"feature idea\".\n";
   }
   const lines = ["SotuRail spec status"];
+  const contracts = await listContracts(root);
   for (const folder of folders) {
     const tasks = await readFileOrEmpty(await specPath(folder, root, "tasks.md"));
     const done = (tasks.match(/^- \[x\]/gim) ?? []).length;
     const total = (tasks.match(/^- \[[ x]\]/gim) ?? []).length;
-    lines.push(`${relativeToRoot(root, folder)}: ${done}/${total} tasks done`);
+    const relative = relativeToRoot(root, folder).replace(/\\/g, "/");
+    const linked = contracts.filter((contract) => contract.foundationSources?.some((source) => source.path === `${relative}/spec.md`));
+    lines.push(`${relative}: ${done}/${total} tasks done, ${linked.length ? `contract ${linked.map((contract) => `${contract.id} r${contract.revision ?? 1}`).join(", ")}` : "no contract"}`);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -202,6 +206,7 @@ export async function validateSpecs(specFolder?: string, root = process.cwd()): 
       const content = await readFileOrEmpty(await specPath(folder, root, check.file));
       lines.push(`  ${check.pattern.test(content) ? "OK" : "FAIL"} ${check.label}`);
     }
+    if (hasPlaceholders(await readFileOrEmpty(await specPath(folder, root, "spec.md")))) lines.push("  WARN spec.md still has the text of the template");
   }
   return `${lines.join("\n")}\n`;
 }
