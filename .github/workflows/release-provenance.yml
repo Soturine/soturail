@@ -51,3 +51,16 @@ jobs:
         with:
           subject-path: "release-artifacts/**/*.tgz"
           sbom-path: "release-artifacts/${{ github.ref_name }}/sbom.cdx.json"
+
+  # Only asks: the npm environment holds the publication until the owner approves it.
+  request-npm-publish:
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run npm-publish.yml --repo "$REPOSITORY" --ref "$TAG"
+        env:
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
