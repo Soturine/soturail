@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getWorkspacePaths, relativeToRoot, writeJson } from "./config.js";
-import { buildReport, readLatestReport, renderReportHtml, type SotuRailReport } from "./report-rail.js";
+import { buildReport, renderReportHtml, type SotuRailReport } from "./report-rail.js";
 import { buildStatus, type SotuRailStatus } from "./status-model.js";
 
 export async function buildDashboard(root = process.cwd()): Promise<{ output: string; index: string }> {
@@ -12,7 +12,7 @@ export async function buildDashboard(root = process.cwd()): Promise<{ output: st
   const assetsDir = path.join(dashboardDir, "assets");
   await fs.mkdir(dataDir, { recursive: true });
   await fs.mkdir(assetsDir, { recursive: true });
-  const report = await readLatestReport(root) ?? (await buildReport(root)).report;
+  const report = (await buildReport(root)).report;
   const status = (await buildStatus(root)).status;
   await writeJson(path.join(dataDir, "report.json"), report);
   await writeJson(path.join(dataDir, "status.json"), status);

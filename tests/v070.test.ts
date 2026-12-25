@@ -120,7 +120,7 @@ describe("v0.7.0 workflow harness diagram rails", () => {
     const audit = await auditDiagram(badPath, root);
 
     expect(audit.report.fenceOk).toBe(false);
-    expect(audit.report.validation.findings.some((finding) => finding.message.includes("supported Mermaid"))).toBe(true);
+    expect(audit.report.validation.findings.some((finding) => finding.message.includes("not a Mermaid diagram"))).toBe(true);
     expect(audit.output).toContain("valid: false");
   });
 });

@@ -21,7 +21,7 @@ async function tempProject(): Promise<string> {
   await mkdir(path.join(root, "docs", "releases"), { recursive: true });
   await mkdir(path.join(root, "tests"), { recursive: true });
   await writeFile(path.join(root, "README.md"), "# Brain Polish Fixture\n\nSotuRail local-first Context OS fixture.\n", "utf8");
-  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "soturail-brain-polish", version: "1.2.3", engines: { node: ">=20" } }, null, 2), "utf8");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "soturail", version: "1.2.3", engines: { node: ">=20" } }, null, 2), "utf8");
   await writeFile(path.join(root, "CHANGELOG.md"), "## [1.2.3]\n\n- Brain polish fixture.\n", "utf8");
   await writeFile(path.join(root, "src", "cli.ts"), [
     "registerBrainCommand(program);",

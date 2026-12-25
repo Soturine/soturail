@@ -4,10 +4,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { appendJsonlAll, appendNewRecords, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import type { HarnessFailureRecord } from "./harness-rail.js";
-import type { MemoryRailRecord } from "./memory-rail.js";
+import { readApprovedMemory, type ApprovedMemoryEntry } from "./approved-memory.js";
+import { artifactStore } from "./artifact-store.js";
 import { getAgentCapability, listAgentCapabilities } from "./agent-runtime.js";
 import type { AgentId } from "./agent-profile.js";
-import { keywordScore, makeRailId, pathExists, sha256Text, summarizeText } from "./rail-utils.js";
+import { bestMatchingLine, keywordScore, makeRailId, pathExists, stableRailId, sha256Text, summarizeText } from "./rail-utils.js";
 import { SOTURAIL_VERSION } from "./version.js";
 import { getHostAdapter } from "./host-adapters.js";
 
@@ -297,11 +298,11 @@ export async function scanBrain(root = process.cwd()): Promise<{ profile: BrainP
   const commands = await detectCliCommands(root);
   const rails = await detectRails(root);
   const claims = await scanClaims(root, now);
-  const added = await appendNewRecords(paths.brainClaimsFile, claims);
+  const added = await mergeScannedClaims(paths.brainClaimsFile, claims);
   const failures = await readJsonl<HarnessFailureRecord>(paths.harnessFailuresFile);
   await appendNewRecords(paths.brainBugsFile, failures.map((failure): BrainBugRecord => ({
     schemaVersion: "soturail.brain.bug.v1",
-    id: makeRailId("bug", `${failure.id}:${failure.whatFailed}`),
+    id: stableRailId("bug", `${failure.id}:${failure.whatFailed}`),
     bug: failure.whatFailed,
     status: "recurring",
     sourcePath: ".soturail/harness/failures.jsonl",
@@ -315,8 +316,8 @@ export async function scanBrain(root = process.cwd()): Promise<{ profile: BrainP
     projectName: packageJson.name ?? path.basename(root),
     packageVersion: packageJson.version ?? "unknown",
     cliVersion: SOTURAIL_VERSION,
-    identity: "Local-first agent-native engineering control plane for AI-assisted software development.",
-    mainLanguageRuntime: ["TypeScript", "Node >=22", "optional Rust/native"],
+    identity: packageJson.description ?? "unknown",
+    mainLanguageRuntime: await detectRuntime(root, packageJson),
     docsFolders,
     releaseNotesPath,
     rails,
@@ -329,7 +330,7 @@ export async function scanBrain(root = process.cwd()): Promise<{ profile: BrainP
       eval: await pathExists(path.join(paths.workspace, "eval", "latest.json")) ? "latest report present" : "no latest report"
     },
     agentHosts: listAgentCapabilities().map((capability) => capability.id),
-    knownReleaseProcess: ["npm run typecheck", "npm run build", "npm test", "npm run release:check", "tag/release after checks", "npm publish only after release gates"],
+    knownReleaseProcess: ["typecheck", "build", "test", "release:check"].filter((script) => packageJson.scripts?.[script]).map((script) => `npm run ${script}`),
     counts,
     updatedAt: now
   };
@@ -400,11 +401,13 @@ export async function recallBrain(query: string, root = process.cwd(), limit = 8
       const confidenceBoost = confidenceScore(record.confidence);
       return {
         ...record,
+        // Status and confidence only decide between records that match.
+        matched: exact || score.score > 0,
         score: score.score + statusBoost + confidenceBoost + (exact ? 8 : 0),
         reason: [exact ? "exact phrase" : score.reason, `status ${record.status}`, record.confidence ? `confidence ${record.confidence}` : ""].filter(Boolean).join(", ")
       };
     })
-    .filter((record) => record.score > 0)
+    .filter((record) => record.matched)
     .sort((left, right) => right.score - left.score || left.id.localeCompare(right.id))
     .slice(0, limit);
   return [
@@ -647,7 +650,7 @@ export async function exportBrain(agent: BrainAgentTarget, root = process.cwd(),
   const bugs = await readJsonl<BrainBugRecord>(paths.brainBugsFile);
   const rules = await readJsonl<BrainRuleRecord>(paths.brainRulesFile);
   const freshness = await readJson<BrainFreshnessView>(paths.brainFreshnessFile).catch(() => null);
-  const approvedMemory = await readJsonl<MemoryRailRecord>(paths.memoryApprovedFile).catch(() => []);
+  const approvedMemory = await readApprovedMemory(root).catch(() => []);
   const base = renderBrainBrief(agent, profile, claims, decisions, gaps, bugs, rules, freshness, approvedMemory, options);
   const content = getHostAdapter(agent).xmlSections ? `<project_brain>\n${base}\n</project_brain>\n` : base;
   const outputPath = path.join(paths.brainExportsDir, `${agent}.md`);
@@ -748,14 +751,14 @@ async function scanClaims(root: string, now: string): Promise<BrainClaimRecord[]
     tags: string[],
     validatedBy: string[] = []
   ): Promise<void> => {
-    const evidence = await sourceEvidence(root, sourcePath, claim.split(/\s+/).slice(0, 4).join(" "));
+    const evidence = await sourceEvidence(root, sourcePath, claim);
     claims.push({
       schemaVersion: "soturail.brain.claim.v1",
-      id: makeRailId("claim", `${kind}:${claim}:${sourcePath}`),
+      id: stableRailId("claim", `${kind}:${claim}:${sourcePath}`),
       claim,
       kind,
-      status: evidence.exists ? "verified" : "unverified",
-      confidence: evidence.exists ? "high" : "medium",
+      status: evidence.matched ? "verified" : "unverified",
+      confidence: evidence.matched ? "high" : "medium",
       sourcePath,
       sourceCommit: commit,
       sourceRange: evidence.sourceRange,
@@ -770,7 +773,9 @@ async function scanClaims(root: string, now: string): Promise<BrainClaimRecord[]
     });
   };
   if (packageJson.name) await add(`Package name is ${packageJson.name}.`, "architecture", "package.json", ["package", "identity"]);
-  if (packageJson.version) await add(`Package version is ${packageJson.version}.`, "release", "package.json", ["package", "version"], ["tests/soturail.test.ts"]);
+  if (packageJson.version) await add(`Package version is ${packageJson.version}.`, "release", "package.json", ["package", "version"]);
+  // What follows describes SotuRail itself. In another project it would be false.
+  if (packageJson.name !== "soturail") return claims;
   await add(`CLI version source is ${SOTURAIL_VERSION}.`, "release", "src/core/version.ts", ["cli", "version"], ["tests/soturail.test.ts"]);
   await add("Release notes live under docs/releases/.", "release", "src/core/release-preflight.ts", ["release", "docs"], ["tests/v070.test.ts"]);
   await add("SotuRail keeps native acceleration optional.", "architecture", "package.json", ["native", "optional"]);
@@ -785,6 +790,31 @@ async function scanClaims(root: string, now: string): Promise<BrainClaimRecord[]
     await add(`Agent host '${capability.id}' supports ${capability.promptOnlyFallback} prompt-only fallback.`, "agent", "src/core/agent-runtime.ts", ["agent", capability.id]);
   }
   return claims;
+}
+
+/** A new scan replaces what an earlier scan said, instead of adding the same claims again. */
+async function mergeScannedClaims(file: string, scanned: BrainClaimRecord[]): Promise<number> {
+  const key = (claim: BrainClaimRecord): string => `${claim.kind}:${claim.claim}:${claim.sourcePath}`;
+  // The name and the version have one value at a time.
+  const single = (claim: BrainClaimRecord): string | undefined => /^Package (?:name|version) is /.exec(claim.claim)?.[0];
+  const fresh = new Map(scanned.map((claim) => [key(claim), claim]));
+  let added = 0;
+  await artifactStore.updateJsonl<BrainClaimRecord>(file, (records) => {
+    const known = new Map(records.map((record) => [key(record), record]));
+    added = scanned.filter((claim) => !known.has(key(claim))).length;
+    const kept = records.filter((record) => !fresh.has(key(record))).map((record) => (
+      scanned.some((claim) => single(claim) !== undefined && single(claim) === single(record)) ? { ...record, status: "stale" as const } : record
+    ));
+    return [...kept, ...scanned.map((claim) => ({ ...claim, id: known.get(key(claim))?.id ?? claim.id, createdAt: known.get(key(claim))?.createdAt ?? claim.createdAt }))];
+  });
+  return added;
+}
+
+async function detectRuntime(root: string, packageJson: { engines?: { node?: string } }): Promise<string[]> {
+  const signs: Array<[string, string]> = [["tsconfig.json", "TypeScript"], ["pyproject.toml", "Python"], ["requirements.txt", "Python"], ["Cargo.toml", "Rust"], ["go.mod", "Go"], ["pom.xml", "Java"], ["build.gradle", "Java"], ["Gemfile", "Ruby"], ["composer.json", "PHP"]];
+  const found = await Promise.all(signs.map(async ([file, name]) => (await pathExists(path.join(root, file)) ? name : null)));
+  const node = await pathExists(path.join(root, "package.json")) ? [`Node ${packageJson.engines?.node ?? "(version not declared)"}`] : [];
+  return [...new Set([...found.filter((name) => name !== null), ...node])];
 }
 
 async function writeBrainIndex(root: string): Promise<void> {
@@ -826,8 +856,8 @@ function defaultProfile(root: string, counts: BrainCounts, now: string): BrainPr
     projectName: path.basename(root),
     packageVersion: "unknown",
     cliVersion: SOTURAIL_VERSION,
-    identity: "Local-first agent-native engineering control plane for AI-assisted software development.",
-    mainLanguageRuntime: ["TypeScript", "Node >=22"],
+    identity: "unknown",
+    mainLanguageRuntime: [],
     docsFolders: [],
     releaseNotesPath: "unknown",
     rails: [],
@@ -876,16 +906,18 @@ function defaultArchitecture(root: string, now: string): BrainArchitectureView {
   };
 }
 
-async function sourceEvidence(root: string, relativePath: string, needle?: string, forcedRange?: SourceRange): Promise<{ exists: boolean; sourceRange: SourceRange; fileHash: string; rangeHash: string }> {
+async function sourceEvidence(root: string, relativePath: string, needle?: string, forcedRange?: SourceRange): Promise<{ exists: boolean; matched: boolean; sourceRange: SourceRange; fileHash: string; rangeHash: string }> {
   const absolute = path.resolve(root, relativePath);
   const raw = await fs.readFile(absolute, "utf8").catch(() => "");
-  if (!raw) return { exists: false, sourceRange: { startLine: 1, endLine: 1 }, fileHash: "sha256-missing", rangeHash: "sha256-missing" };
+  if (!raw) return { exists: false, matched: false, sourceRange: { startLine: 1, endLine: 1 }, fileHash: "sha256-missing", rangeHash: "sha256-missing" };
   const lines = raw.split(/\r?\n/);
   let startLine = forcedRange?.startLine ?? 1;
   let endLine = forcedRange?.endLine ?? Math.min(lines.length, 20);
+  let matched = forcedRange !== undefined;
   if (!forcedRange && needle) {
-    const index = lines.findIndex((line) => line.toLowerCase().includes(needle.toLowerCase().split(/\s+/)[0] ?? needle.toLowerCase()));
-    if (index >= 0) {
+    const index = bestMatchingLine(lines, needle);
+    if (index !== null) {
+      matched = true;
       startLine = index + 1;
       endLine = Math.min(lines.length, index + 3);
     }
@@ -893,6 +925,7 @@ async function sourceEvidence(root: string, relativePath: string, needle?: strin
   const rangeText = lines.slice(Math.max(0, startLine - 1), endLine).join("\n");
   return {
     exists: true,
+    matched,
     sourceRange: { startLine, endLine },
     fileHash: `sha256-${sha256Text(raw)}`,
     rangeHash: `sha256-${sha256Text(rangeText)}`
@@ -909,7 +942,7 @@ function staleEvent(
 ): BrainStaleEventRecord {
   return {
     schemaVersion: "soturail.brain.stale-event.v1",
-    id: makeRailId("stale", `${recordId}:${reason}:${previousHash}:${currentHash}:${metadata.candidateRange?.startLine ?? ""}`),
+    id: stableRailId("stale", `${recordId}:${reason}:${previousHash}:${currentHash}:${metadata.candidateRange?.startLine ?? ""}`),
     recordId,
     reason,
     previousHash,
@@ -1211,7 +1244,7 @@ function renderBrainBrief(
   bugs: BrainBugRecord[],
   rules: BrainRuleRecord[],
   freshness: BrainFreshnessView | null,
-  approvedMemory: MemoryRailRecord[],
+  approvedMemory: ApprovedMemoryEntry[],
   options: BrainExportOptions = {}
 ): string {
   const capability = getAgentCapability(agent);
@@ -1382,10 +1415,10 @@ function ruleFromDecision(decision: BrainDecisionRecord): string {
   return `Follow active decision: ${decision.title}.`;
 }
 
-async function readPackageJson(root: string): Promise<{ name?: string; version?: string; engines?: Record<string, string> }> {
+async function readPackageJson(root: string): Promise<{ name?: string; version?: string; description?: string; scripts?: Record<string, string>; engines?: Record<string, string> }> {
   const raw = await fs.readFile(path.join(root, "package.json"), "utf8").catch(() => "{}");
   try {
-    const parsed = JSON.parse(raw) as { name?: string; version?: string; engines?: Record<string, string> };
+    const parsed = JSON.parse(raw) as { name?: string; version?: string; description?: string; scripts?: Record<string, string>; engines?: Record<string, string> };
     return parsed;
   } catch {
     return {};

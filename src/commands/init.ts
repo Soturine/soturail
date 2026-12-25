@@ -65,7 +65,7 @@ Bypass requires the exact unsafe confirmation phrase and should be used rarely.
 `,
   caching: `# Prompt Caching
 
-SotuRail separates stable and dynamic blocks. Dynamic data such as timestamps, raw ids, command status and recent logs belongs after stable governance, config, repo maps, approved specs and approved memory.
+SotuRail separates stable and dynamic blocks. Dynamic data such as timestamps, raw ids, command status and recent logs belongs after stable governance, config, repo maps, specs and approved memory.
 
 SotuRail reports estimated cache stability only unless provider metadata is imported.
 `,

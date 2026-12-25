@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `workflow review` gives a result only where it has evidence. `tests` passes when a check recorded with `soturail run` passed on the current files, and fails when the last run failed; `security` fails when a changed file has a probable secret. Everything else is `not_checked`. It used to say `pass` for security, docs and release without looking at anything. A failure sets the workflow to `blocked`.
+- `memory recall` and `memory search` cover all memory records, whichever command stored them. `recall` answers that nothing matched instead of showing recent records.
+- `spec validate` exits with 1 when a section is missing.
+- A decision on a policy item is final. It leaves the queue, and deciding it again is refused.
+
+### Fixed
+
+- Two workflows with the same title on the same day no longer overwrite each other.
+- `workflow start --worktree` creates the worktree. It only printed the plan.
+- Memory linked to a file is marked as stale when that file changed or was deleted, at the moment it is read. It is left out of context packs, MCP and context selection. Different line endings alone are not a change.
+- `brain scan` no longer records facts about SotuRail as verified facts of your project, does not add the same claims again on each scan, and points to the line that supports a claim. If you ran it before, remove `.soturail/brain/claims.jsonl` and scan again.
+- `reverse gaps` no longer reports missing documents that only SotuRail has.
+- Changes made at the same time by two agents to features, spec tasks or memory proposals are all kept.
+- On Windows, two processes that write the same SotuRail file at the same moment no longer fail with `EPERM`.
+- `spec task done` refuses a task that does not exist.
+- An approved memory proposal no longer stays in the pending list.
+- `knowledge verify` reports a pack as stale only when one of its sources changed, not after any change in the repository.
+- The diagram validator accepts the other Mermaid diagram types, front matter and `TB`, and finds labels that are not closed.
+- `dashboard build` shows the current state instead of the last saved report.
+- Context packs no longer call specs approved. SotuRail records no approval for them.
+
 ## [1.8.1] - 2026-12-24
 
 Corrections to 1.8.0, found by reviewing it again; see `docs/releases/RELEASE_NOTES_v1.8.1.md`.

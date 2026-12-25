@@ -55,13 +55,24 @@ export async function queuePolicyItem(
   return item;
 }
 
+/** Items without a decision. The queue file only grows; a decision is a record of its own. */
 export async function listPolicyQueue(root = process.cwd()): Promise<PolicyQueueItem[]> {
+  const decided = new Set((await listPolicyDecisions(root)).map((decision) => decision.queueId));
+  return (await allPolicyItems(root)).filter((item) => !decided.has(item.id));
+}
+
+async function allPolicyItems(root: string): Promise<PolicyQueueItem[]> {
   return readJsonl<PolicyQueueItem>(getWorkspacePaths(root).policyQueueFile);
 }
 
+async function listPolicyDecisions(root: string): Promise<PolicyDecision[]> {
+  return readJsonl<PolicyDecision>(getWorkspacePaths(root).policyDecisionsFile);
+}
+
 export async function explainPolicyItem(id: string, root = process.cwd()): Promise<string> {
-  const item = (await listPolicyQueue(root)).find((entry) => entry.id === id);
+  const item = (await allPolicyItems(root)).find((entry) => entry.id === id);
   if (!item) throw new Error(`Policy queue item not found: ${id}`);
+  const decision = (await listPolicyDecisions(root)).filter((entry) => entry.queueId === id).at(-1);
   return [
     "SotuRail policy item",
     `id: ${item.id}`,
@@ -69,14 +80,17 @@ export async function explainPolicyItem(id: string, root = process.cwd()): Promi
     `action: ${item.action}`,
     `reason: ${item.reason}`,
     `evidence: ${item.evidence ?? "none"}`,
+    `status: ${decision ? `${decision.decision} at ${decision.createdAt}` : "pending"}`,
     "safer_alternative: use dry-run/export/review before enabling risky action"
   ].join("\n") + "\n";
 }
 
 export async function decidePolicyItem(id: string, decision: "approved" | "rejected", root = process.cwd()): Promise<PolicyDecision> {
   await ensureWorkspace(root);
-  const item = (await listPolicyQueue(root)).find((entry) => entry.id === id);
+  const item = (await allPolicyItems(root)).find((entry) => entry.id === id);
   if (!item) throw new Error(`Policy queue item not found: ${id}`);
+  const earlier = (await listPolicyDecisions(root)).filter((entry) => entry.queueId === id).at(-1);
+  if (earlier) throw new Error(`Already ${earlier.decision} at ${earlier.createdAt}: ${id}. Queue the action again to decide it again.`);
   const record: PolicyDecision = {
     schemaVersion: "soturail.policy.decision.v1",
     id: makeRailId(decision === "approved" ? "approve" : "reject", id),

@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getWorkspacePaths, readJsonl } from "./config.js";
 import { artifactStore } from "./artifact-store.js";
+import { firstOutdated } from "./file-freshness.js";
 
 // Approved memory has one canonical store: memory/approved.jsonl.
 // Before v1.6, `memory approve` also mirrored approvals into the free-form
@@ -96,12 +97,18 @@ export async function ensureApprovedMemoryMigrated(root = process.cwd()): Promis
   return receipt;
 }
 
-/** The single reader for approved memory. Stale entries are returned only when asked for. */
+/**
+ * The single reader for approved memory. An entry is stale when it was marked so, or when a file it is linked to
+ * changed or was deleted since. Stale entries are returned only when asked for.
+ */
 export async function readApprovedMemory(root = process.cwd(), options: { includeStale?: boolean } = {}): Promise<ApprovedMemoryEntry[]> {
   const paths = getWorkspacePaths(root);
   // A reader never creates state in a project without a SotuRail workspace.
   if (!await fs.access(paths.workspace).then(() => true, () => false)) return [];
   await ensureApprovedMemoryMigrated(root);
   const records = await readJsonl<ApprovedMemoryEntry>(paths.memoryApprovedFile);
-  return records.filter((record) => record.status === "approved" && (options.includeStale === true || record.stale !== true));
+  const approved = await Promise.all(records.filter((record) => record.status === "approved").map(async (record) => (
+    record.stale !== true && await firstOutdated(root, record.file_hashes) ? { ...record, stale: true } : record
+  )));
+  return approved.filter((record) => options.includeStale === true || record.stale !== true);
 }

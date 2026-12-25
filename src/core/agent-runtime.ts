@@ -4,6 +4,7 @@ import { getWorkspacePaths, readJsonl, relativeToRoot } from "./config.js";
 import { listAgentProfiles } from "./agent-registry.js";
 import type { AgentId } from "./agent-profile.js";
 import { SOTURAIL_VERSION } from "./version.js";
+import { listPolicyQueue } from "./policy-rail.js";
 import { pathExists } from "./rail-utils.js";
 import { getHostAdapter, hostContextFormats, hostReportFormats, hostSetupCommand } from "./host-adapters.js";
 
@@ -428,7 +429,7 @@ export async function agentStatus(root = process.cwd()): Promise<AgentRuntimeSta
   const rolePacks = (await listFiles(paths.contextRolePacksDir)).filter((entry) => entry.endsWith(".md"));
   const skills = await listFiles(paths.skillsDir);
   const mcpExports = await listFiles(paths.mcpExportsDir);
-  const queueItems = await readJsonl<unknown>(paths.policyQueueFile).catch(() => []);
+  const queueItems = await listPolicyQueue(root).catch(() => []);
   const decisions = await readJsonl<unknown>(paths.policyDecisionsFile).catch(() => []);
   const runs = await listFiles(paths.runsDir);
   const nextSteps = [

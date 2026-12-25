@@ -3,7 +3,9 @@ import path from "node:path";
 import { ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import { planWorktree } from "./worktree-manager.js";
 import type { HarnessFailureRecord } from "./harness-rail.js";
-import type { PolicyDecision, PolicyQueueItem } from "./policy-rail.js";
+import { recordedChecks, type EvidenceStatus } from "./evidence-provenance.js";
+import { listPolicyQueue, type PolicyDecision } from "./policy-rail.js";
+import { redactSource } from "./report-redaction.js";
 import type { RawRunRecord } from "./raw-store.js";
 import { pathExists, stableSlug } from "./rail-utils.js";
 import { gitChangedFiles, type GitStatusEntry } from "./git.js";
@@ -50,8 +52,11 @@ export interface WorkflowReviewReport {
   id: string;
   workflowId: string;
   createdAt: string;
-  perspectives: Array<{ name: WorkflowReviewPerspective; result: "pass" | "warn"; notes: string[] }>;
+  perspectives: Array<{ name: WorkflowReviewPerspective; result: WorkflowReviewResult; notes: string[] }>;
 }
+
+/** "not_checked" means that a person still has to look: SotuRail has nothing to base a result on. */
+export type WorkflowReviewResult = "pass" | "warn" | "fail" | "not_checked";
 
 export type WorkflowReviewPerspective = "security" | "docs" | "tests" | "release" | "context" | "agent-readiness";
 
@@ -108,9 +113,8 @@ export async function setupWorkflowRail(root = process.cwd()): Promise<string> {
 
 export async function createWorkflow(title: string, root = process.cwd(), now = new Date().toISOString()): Promise<WorkflowRecord> {
   await ensureWorkspace(root);
-  const id = `${now.slice(0, 10).replace(/-/g, "")}-${slug(title)}`;
   const paths = getWorkspacePaths(root);
-  const dir = path.join(paths.workflowsDir, id);
+  const { id, dir } = await reserveWorkflowDirectory(paths.workflowsDir, `${now.slice(0, 10).replace(/-/g, "")}-${slug(title)}`);
   const record: WorkflowRecord = { id, title, state: "draft", created_at: now, updated_at: now };
   await fs.mkdir(path.join(dir, "logs"), { recursive: true });
   await writeWorkflowRecord(dir, record);
@@ -120,6 +124,21 @@ export async function createWorkflow(title: string, root = process.cwd(), now = 
   await setCurrentWorkflow(id, root);
   await refreshWorkflowIndex(root);
   return record;
+}
+
+/** The same title on the same day is another workflow. It must not replace the first one. */
+async function reserveWorkflowDirectory(base: string, wanted: string): Promise<{ id: string; dir: string }> {
+  await fs.mkdir(base, { recursive: true });
+  for (let index = 1; ; index += 1) {
+    const id = index === 1 ? wanted : `${wanted}-${index}`;
+    const dir = path.join(base, id);
+    try {
+      await fs.mkdir(dir);
+      return { id, dir };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
 }
 
 export async function listWorkflows(root = process.cwd()): Promise<WorkflowRecord[]> {
@@ -233,7 +252,7 @@ export async function reviewWorkflow(
   root = process.cwd()
 ): Promise<{ report: WorkflowReviewReport; markdownPath: string; jsonPath: string; output: string }> {
   const workflowId = id ?? await requiredCurrentWorkflow(root);
-  const record = await updateWorkflow(workflowId, root, { state: "ready_for_review" });
+  const before = await readWorkflow(workflowId, root);
   const selected = options.all || !options.perspective
     ? reviewPerspectives
     : parsePerspective(options.perspective);
@@ -241,16 +260,17 @@ export async function reviewWorkflow(
   const dir = path.join(paths.workflowsDir, workflowId);
   const changedFiles = await gitChangedFiles(root);
   const failures = await readJsonl<HarnessFailureRecord>(paths.harnessFailuresFile);
+  const facts: ReviewFacts = { changedFiles, failures, checks: await recordedChecks(root), secrets: await filesWithSecrets(changedFiles, root) };
+  const perspectives = selected.map((name) => ({ name, ...reviewPerspective(name, facts) }));
+  const failed = perspectives.some((perspective) => perspective.result === "fail");
+  const record = await updateWorkflow(workflowId, root, { state: failed ? "blocked" : "ready_for_review" });
+  const common = `Workflow ${record.id} was in state ${before.state}.`;
   const report: WorkflowReviewReport = {
     schemaVersion: "soturail.workflow.review.v1",
     id: `${workflowId}-review`,
     workflowId,
     createdAt: new Date().toISOString(),
-    perspectives: selected.map((name) => ({
-      name,
-      result: reviewResultFor(name, changedFiles, failures),
-      notes: reviewNotesFor(name, record, changedFiles, failures)
-    }))
+    perspectives: perspectives.map(({ name, result, notes }) => ({ name, result, notes: [common, ...notes] }))
   };
   const jsonPath = path.join(dir, "review.json");
   const markdownPath = path.join(dir, "review.md");
@@ -264,7 +284,9 @@ export async function reviewWorkflow(
     output: [
       "SotuRail workflow review",
       `id: ${workflowId}`,
+      `state: ${record.state}`,
       `perspectives: ${selected.join(", ")}`,
+      ...perspectives.map(({ name, result, notes }) => `- ${name}: ${result} - ${notes[0]}`),
       `review_json: ${relativeToRoot(root, jsonPath)}`,
       `review_md: ${relativeToRoot(root, markdownPath)}`
     ].join("\n") + "\n"
@@ -276,7 +298,7 @@ export async function startWorkflow(id: string, options: WorkflowStartOptions = 
   const lines = [`SotuRail workflow start ${id}${options.worktree ? " --worktree" : ""}${options.dryRun ? " --dry-run" : ""}`];
   let updates: Partial<WorkflowRecord> = { state: "active" };
   if (options.worktree) {
-    const plan = await planWorktree(root, id, options.dryRun !== false);
+    const plan = await planWorktree(root, id, options.dryRun === true);
     lines.push(`worktree_available: ${plan.available ? "yes" : "no"}`);
     lines.push(`branch: ${plan.branch}`);
     lines.push(`worktree_path: ${relativeToRoot(root, plan.worktreePath)}`);
@@ -478,10 +500,9 @@ async function writeWorkflowPlanRecord(record: WorkflowRecord, root: string): Pr
 async function writeVerificationReport(id: string, root: string): Promise<WorkflowVerifyReport> {
   const paths = getWorkspacePaths(root);
   const dir = path.join(paths.workflowsDir, id);
-  const queue = await readJsonl<PolicyQueueItem>(paths.policyQueueFile);
+  const queue = await listPolicyQueue(root);
   const decisions = await readJsonl<PolicyDecision>(paths.policyDecisionsFile);
-  const failures = await readJsonl<HarnessFailureRecord>(paths.harnessFailuresFile);
-  const rawRecords = await readJsonl<RawRunRecord>(paths.rawIndex);
+  const checks = await recordedChecks(root);
   const reviewPath = path.join(dir, "review.json");
   const diagramValidationPath = path.join(paths.diagramsDir, "validation.json");
   const evalPath = path.join(paths.workspace, "eval", "latest.json");
@@ -497,8 +518,8 @@ async function writeVerificationReport(id: string, root: string): Promise<Workfl
     summary: {
       harnessContract: await pathExists(harnessContractPath) ? "present" : "missing",
       policy: queue.length === 0 ? `clear (${decisions.length} decisions)` : `${queue.length} pending`,
-      evidence: rawRecords.length > 0 || failures.length > 0 || await pathExists(reviewPath) ? "partial" : "needs evidence",
-      diagram: await pathExists(diagramValidationPath) ? "validated" : "not validated",
+      evidence: summarizeChecks(checks),
+      diagram: await diagramState(diagramValidationPath),
       evalReport: await pathExists(evalPath) ? relativeToRoot(root, evalPath) : "missing",
       releasePreflight: releaseNotesPath ? `release notes: ${releaseNotesPath}` : "not release-focused"
     },
@@ -559,23 +580,70 @@ function parsePerspective(value: string): WorkflowReviewPerspective[] {
   return [normalized];
 }
 
-function reviewResultFor(name: WorkflowReviewPerspective, changedFiles: GitStatusEntry[] | null, failures: HarnessFailureRecord[]): "pass" | "warn" {
-  if (name === "tests" && !changedFiles?.length) return "warn";
-  if (name === "agent-readiness" && failures.length > 0) return "warn";
-  return "pass";
+type RecordedCheck = { command: string; status: EvidenceStatus };
+
+interface ReviewFacts {
+  changedFiles: GitStatusEntry[] | null;
+  failures: HarnessFailureRecord[];
+  checks: RecordedCheck[];
+  /** Changed files with a probable secret; null when the changes are unknown. */
+  secrets: string[] | null;
 }
 
-function reviewNotesFor(name: WorkflowReviewPerspective, record: WorkflowRecord, changedFiles: GitStatusEntry[] | null, failures: HarnessFailureRecord[]): string[] {
-  const common = `Workflow ${record.id} is in state ${record.state}.`;
-  const map: Record<WorkflowReviewPerspective, string[]> = {
-    security: [common, "Check secrets, raw log exposure, policy queue and MCP exposure before handoff."],
-    docs: [common, "Confirm README/docs/release notes reflect changed behavior."],
-    tests: [common, changedFiles === null ? "Git changes are unavailable; add evidence before claiming implementation." : changedFiles.length > 0 ? "Changed files detected; verify tests cover the change." : "No changed files detected; add evidence before claiming implementation."],
-    release: [common, "Release actions remain manual; npm publish and GitHub release require explicit human action."],
-    context: [common, "Use context route/select and role packs instead of dumping the whole repo."],
-    "agent-readiness": [common, failures.length > 0 ? "Harness failures exist; convert them into rules/docs/memory/workflow checks." : "No harness failures recorded for this workflow."]
-  };
-  return map[name];
+/** A result only where there is something to base it on. Everything else is a reminder of what a person has to check. */
+function reviewPerspective(name: WorkflowReviewPerspective, facts: ReviewFacts): { result: WorkflowReviewResult; notes: string[] } {
+  const { changedFiles, failures, checks, secrets } = facts;
+  switch (name) {
+    case "tests": {
+      const failing = checks.filter((check) => check.status === "blocked");
+      const current = checks.filter((check) => check.status === "verified");
+      if (failing.length > 0) return { result: "fail", notes: [`Last run failed: ${failing.map((check) => check.command).join("; ")}.`] };
+      if (current.length === 0) return { result: "not_checked", notes: [checks.length > 0 ? "The recorded checks ran before the last change. Run them again." : "No check was recorded. Run one with: soturail run -- <command>."] };
+      return { result: "pass", notes: [`Passed on the current files: ${current.map((check) => check.command).join("; ")}. Whether they cover the change was not checked.`] };
+    }
+    case "security":
+      if (secrets?.length) return { result: "fail", notes: [`Probable secret in: ${secrets.join(", ")}.`] };
+      return { result: "not_checked", notes: [secrets === null ? "Git changes are unavailable, so no file was searched for secrets." : `No known secret format in ${changedFiles?.length ?? 0} changed file(s). Nothing else was checked: review access, input handling and exposure.`] };
+    case "agent-readiness":
+      return failures.length > 0
+        ? { result: "warn", notes: [`${failures.length} harness failure(s) recorded; convert them into rules, docs, memory or workflow checks.`] }
+        : { result: "not_checked", notes: ["No harness failure recorded. That does not show that an agent can work here."] };
+    case "docs":
+      return { result: "not_checked", notes: ["Confirm that README, docs and release notes describe the changed behavior."] };
+    case "release":
+      return { result: "not_checked", notes: ["Tags, npm publish and GitHub releases need explicit human action."] };
+    case "context":
+      return { result: "not_checked", notes: ["Use context route/select and role packs instead of the whole repository."] };
+  }
+}
+
+async function filesWithSecrets(changedFiles: GitStatusEntry[] | null, root: string): Promise<string[] | null> {
+  if (changedFiles === null) return null;
+  const found: string[] = [];
+  for (const { path: file } of changedFiles) {
+    const absolute = path.resolve(root, file);
+    const stat = await fs.lstat(absolute).catch(() => null);
+    if (!stat?.isFile() || stat.size > 2 * 1024 * 1024) continue;
+    if (redactSource(await fs.readFile(absolute, "utf8").catch(() => ""), file).redactions.length > 0) found.push(file);
+  }
+  return found;
+}
+
+function summarizeChecks(checks: RecordedCheck[]): string {
+  const count = (status: EvidenceStatus): number => checks.filter((check) => check.status === status).length;
+  if (checks.length === 0) return "needs evidence";
+  if (count("blocked") > 0) return `failing (${count("blocked")} of ${checks.length} checks)`;
+  return count("verified") === checks.length ? `current (${checks.length} checks passed)` : `outdated (${count("verified")} of ${checks.length} checks ran on the current files)`;
+}
+
+async function diagramState(file: string): Promise<string> {
+  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  if (raw === null) return "not validated";
+  try {
+    return (JSON.parse(raw) as { valid?: unknown }).valid === true ? "validated" : "invalid";
+  } catch {
+    return "not validated";
+  }
 }
 
 async function setCurrentWorkflow(id: string, root: string): Promise<void> {

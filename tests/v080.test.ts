@@ -13,7 +13,7 @@ async function tempProject(): Promise<string> {
   await mkdir(path.join(root, "docs", "releases"), { recursive: true });
   await mkdir(path.join(root, "tests"), { recursive: true });
   await writeFile(path.join(root, "README.md"), "# Brain Fixture\n\nSotuRail local-first Context OS fixture.\n", "utf8");
-  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "soturail-brain-fixture", version: "1.2.3", engines: { node: ">=20" } }, null, 2), "utf8");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "soturail", version: "1.2.3", engines: { node: ">=20" } }, null, 2), "utf8");
   await writeFile(path.join(root, "CHANGELOG.md"), "## [1.2.3]\n\n- Brain fixture.\n", "utf8");
   await writeFile(path.join(root, "src", "cli.ts"), [
     "registerBrainCommand(program);",
@@ -45,7 +45,7 @@ describe("v0.8.0 Project Brain and Reverse Specification Rail", () => {
 
     expect(init.output).toContain("SotuRail brain init");
     expect(scan.output).toContain("SotuRail brain scan");
-    expect(profile.projectName).toBe("soturail-brain-fixture");
+    expect(profile.projectName).toBe("soturail");
     expect(profile.releaseNotesPath).toContain("docs");
     expect(claims).toContain("Release notes live under docs/releases");
   });

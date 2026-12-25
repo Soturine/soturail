@@ -41,13 +41,7 @@ export async function collectEvidence(root = process.cwd()): Promise<{ dir: stri
   await fs.mkdir(dir, { recursive: true });
   const changed = await gitChangedFiles(root);
   const knowledgeSources = await readKnowledgeSources(paths.knowledgeDir);
-  const raw = await readJsonl<RawRunRecord>(paths.rawIndex);
-  const checks = latestChecks(raw).map((record) => ({
-    command: redactText(record.command).text,
-    exitCode: record.exit_code,
-    status: checkStatus(record, workspace.fingerprint),
-    rawId: record.raw_id
-  }));
+  const checks = await recordedChecks(root, workspace.fingerprint);
   const verified = checks.some((check) => check.status === "verified");
   const outdated = checks.filter((check) => check.status === "stale" || check.status === "unverified");
   const reportsGenerated = await listReports(paths.reportsDir, root);
@@ -165,6 +159,17 @@ async function readKnowledgeSources(dir: string): Promise<string[]> {
 async function listReports(dir: string, root: string): Promise<Array<{ path: string; status: EvidenceStatus }>> {
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
   return entries.filter((entry) => entry.isFile() && /\.(json|md|html)$/i.test(entry.name)).slice(-20).map((entry) => ({ path: relativeToRoot(root, path.join(dir, entry.name)).replace(/\\/g, "/"), status: "inferred" as const }));
+}
+
+/** The checks that ran through SotuRail, and whether each one still says something about the current workspace. */
+export async function recordedChecks(root: string, currentFingerprint?: string): Promise<Array<{ command: string; exitCode: number; status: EvidenceStatus; rawId: string }>> {
+  const fingerprint = currentFingerprint ?? (await createWorkspaceFingerprint(root)).fingerprint;
+  return latestChecks(await readJsonl<RawRunRecord>(getWorkspacePaths(root).rawIndex)).map((record) => ({
+    command: redactText(record.command).text,
+    exitCode: record.exit_code,
+    status: checkStatus(record, fingerprint),
+    rawId: record.raw_id
+  }));
 }
 
 /** Latest run of each check-like command among the most recent records. */

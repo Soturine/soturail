@@ -579,7 +579,7 @@ async function createEvalProject(): Promise<string> {
   await fs.mkdir(path.join(root, "docs", "releases"), { recursive: true });
   await fs.mkdir(path.join(root, "tests"), { recursive: true });
   await fs.writeFile(path.join(root, "README.md"), "# Eval Project\n\nSotuRail local-first Context OS evaluation fixture.\n", "utf8");
-  await fs.writeFile(path.join(root, "package.json"), "{\"name\":\"soturail-eval\",\"version\":\"1.2.3\",\"scripts\":{\"test\":\"vitest run\",\"build\":\"tsc\"}}\n", "utf8");
+  await fs.writeFile(path.join(root, "package.json"), "{\"name\":\"soturail\",\"version\":\"1.2.3\",\"scripts\":{\"test\":\"vitest run\",\"build\":\"tsc\"}}\n", "utf8");
   await fs.writeFile(path.join(root, "src", "cli.ts"), "registerBrainCommand(program);\nregisterReverseCommand(program);\nregisterWorkflowCommand(program);\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "version.ts"), "export const SOTURAIL_VERSION = \"1.2.3\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "release-preflight.ts"), "export const releaseNotesPath = \"docs/releases/RELEASE_NOTES_v1.2.3.md\";\n", "utf8");
