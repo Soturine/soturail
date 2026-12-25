@@ -1,0 +1,10 @@
+{
+  "north": {
+    "base": "amountFor",
+    "rate": 0.2
+  },
+  "south": {
+    "base": "weightFor",
+    "rate": 0.01
+  }
+}

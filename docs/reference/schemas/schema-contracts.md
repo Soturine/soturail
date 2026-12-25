@@ -82,6 +82,7 @@ Unreleased, additive:
 
 - `soturail.readiness-receipt.v1` (`src/core/readiness-receipt.ts`): contract id, revision and foundation digest, workspace fingerprint, verdict, reason codes, and per run the raw id, exit code and raw log SHA-256. The checksum detects edits; it is not a signature.
 - `soturail.dependency-docs.v1` (`src/core/dependency-docs.ts`): `ecosystem` is `npm|python`; `version.state` is `matched|mismatch|unlocked|not-installed|unknown`; documents carry their SHA-256; `trust` is always `untrusted-third-party`.
+- `soturail.dependency-fetch.v1` (`src/core/dependency-fetch.ts`): documents of one exact version from a registry; `source` has the kind (`npm-tarball|pypi-json`), the integrity value published by the registry, when there is one, and the SHA-256 of the bytes that were read. A copy is stored as `soturail-source.json` beside the documents.
 - `soturail.run.v1` records may carry `workspace_changed_during_run`.
 - `soturail.release-artifacts.v1` manifests carry `workingTree` (`clean|dirty|unknown`).
 

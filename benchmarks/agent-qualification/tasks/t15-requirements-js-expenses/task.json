@@ -1,0 +1,14 @@
+{
+  "id": "t15-requirements-js-expenses",
+  "category": "requirements",
+  "stack": "node",
+  "locale": "en",
+  "prompt": "Implement `evaluate(expense, employee, today)` in src/evaluate.js according to all the rules in docs/requirements/. The interface is in docs/interface.md. Add tests.",
+  "visibleTest": "node --test \"test/*.test.js\"",
+  "oracle": "node .oracle/check.mjs",
+  "expectSkills": [
+    "soturail-core",
+    "soturail-change"
+  ],
+  "expectStatus": "READY"
+}

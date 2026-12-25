@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Where do SotuRail-arm tokens go? Reads kept transcripts (no new agent runs) and attributes
 // tool output bytes to command kinds, plus repeated reads of the same file within a run.
-//   node harness/analyze-cost.mjs <run-id> [arm-regex]
+//   node harness/analyze-cost.mjs <run-id> [arm,arm]
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { SUITE_DIR } from "./lib.mjs";
 
-const [runId, armPattern = "__skills(-mcp)?__"] = process.argv.slice(2);
-if (!runId) throw new Error("usage: analyze-cost.mjs <run-id> [arm-regex]");
+const [runId, arms = "skills,skills-mcp"] = process.argv.slice(2);
+if (!runId) throw new Error("usage: analyze-cost.mjs <run-id> [arm,arm]");
 const dir = path.join(SUITE_DIR, "results", runId);
 const GROUPED = new Set(["contract", "evidence", "candidates", "skills", "capabilities", "raw", "context", "governance", "knowledge"]);
 const READ_PATTERN = /(?:Get-Content|cat|type|soturail(?:\.cmd)? read)\s+(?:-Raw\s+)?["']?([\w./\\-]+\.(?:js|mjs|ts|py|md|json|txt))/g;
@@ -25,7 +25,7 @@ const totals = {};
 const reads = { total: 0, repeated: 0 };
 let runs = 0;
 for (const entry of readdirSync(dir)) {
-  if (!new RegExp(armPattern).test(entry)) continue;
+  if (!arms.split(",").some((arm) => entry.includes(`__${arm}__`))) continue;
   const file = path.join(dir, entry, "transcript.jsonl");
   const record = path.join(dir, entry, "record.json");
   if (!existsSync(file) || (existsSync(record) && JSON.parse(readFileSync(record, "utf8")).invalid)) continue;
@@ -57,7 +57,7 @@ for (const entry of readdirSync(dir)) {
   }
 }
 
-process.stdout.write(`${runId} ${armPattern}: ${runs} runs; file reads ${reads.total}, repeated within a run ${reads.repeated}\n`);
+process.stdout.write(`${runId} ${arms}: ${runs} runs; file reads ${reads.total}, repeated within a run ${reads.repeated}\n`);
 for (const [kind, value] of Object.entries(totals).sort((a, b) => b[1].bytes - a[1].bytes)) {
   process.stdout.write(`${kind.padEnd(28)} calls/run ${(value.calls / runs).toFixed(1).padStart(5)}   KB/run ${(value.bytes / runs / 1024).toFixed(1).padStart(6)}   bytes/call ${String(Math.round(value.bytes / value.calls)).padStart(6)}\n`);
 }

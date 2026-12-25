@@ -1,0 +1,14 @@
+{
+  "id": "t16-structural-js-common-name",
+  "category": "structural",
+  "stack": "node",
+  "locale": "en",
+  "prompt": "`PriceBook#get(sku)` in src/catalog/price-book.js returns a number. Change it to return an object `{ amount, validUntil }`: `amount` is the number it returns today and `validUntil` is the `validUntil` of the entry, or `null`. Everything in this repository that uses a price obtained from a price book must keep producing exactly the same output as today (it should use `amount`). The tests in this repository cover only part of the code.",
+  "visibleTest": "node --test \"test/*.test.js\"",
+  "oracle": "node .oracle/check.mjs",
+  "expectSkills": [
+    "soturail-core",
+    "soturail-change"
+  ],
+  "expectStatus": "READY"
+}

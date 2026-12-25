@@ -1,6 +1,6 @@
 // Shared oracle helpers. Copied into <workspace>/.oracle/ only after the agent exits,
 // so nothing here is visible to the agent under evaluation.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -71,6 +71,29 @@ export function fileMatches(relative, patterns, name) {
     const missing = text === null ? ["<file missing>"] : patterns.filter((re) => !re.test(text)).map(String);
     return { name, pass: missing.length === 0, detail: missing.length ? `missing ${missing.join(", ")}` : "ok" };
   };
+}
+
+/**
+ * One check per item (a dependent, a requirement, a decision), each in its own process so one crash cannot hide
+ * the others, plus the number of missed items for tasks where the count says more than pass or fail.
+ * `node <file> <name>` exits with 0 when that item is right.
+ */
+export function itemChecks(file, names) {
+  const outcome = (name) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [file, name], { timeout: 20000 });
+    let output = "";
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { output += chunk; });
+    child.on("close", (code) => resolve({ name, pass: code === 0, detail: code === 0 ? "ok" : output.trim().slice(-300) }));
+  });
+  const outcomes = names.map(outcome);
+  return [
+    ...outcomes.map((item) => () => item),
+    async () => {
+      const missed = (await Promise.all(outcomes)).filter((item) => !item.pass);
+      return { name: "missed items", informational: true, pass: missed.length === 0, detail: `${missed.length} of ${names.length}`, value: { missed: missed.length, total: names.length } };
+    }
+  ];
 }
 
 export function custom(name, fn) {

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `soturail deps fetch <package@version>` downloads the README, changelog and type declarations of one exact npm or PyPI version, to study an upgrade before installing it. It installs and runs nothing. `deps docs` stays offline.
+
 ### Changed
 
 - `workflow review` gives a result only where it has evidence. `tests` passes when a check recorded with `soturail run` passed on the current files, and fails when the last run failed; `security` fails when a changed file has a probable secret. Everything else is `not_checked`. It used to say `pass` for security, docs and release without looking at anything. A failure sets the workflow to `blocked`.

@@ -12,10 +12,16 @@ export const TASKS_DIR = path.join(SUITE_DIR, "tasks");
 export const CACHE_DIR = path.join(SUITE_DIR, ".cache");
 
 // `hooks` installs only the Claude Code hooks, so their effect is not mixed with the Skills.
-export const ARMS = ["baseline", "skills", "skills-mcp", "hooks"];
+// `facts` is an upper bound, not a product: the prompt carries the complete, correct answer that an ideal
+// provider would give (tasks/<id>/facts.md). If it does not beat the baseline, no real provider can.
+export const ARMS = ["baseline", "skills", "skills-mcp", "hooks", "facts"];
+/** Arms without a SotuRail installation. */
+export const PLAIN_ARMS = new Set(["baseline", "facts"]);
 
 // Identical for every arm. It never mentions SotuRail.
 export const PROMPT_SUFFIX = [
+  "",
+  "This session is unattended and nobody can approve a command. You can edit files of this repository, search it, use read-only commands, and run its tests with `node --test ...`, `npm test` or `python -m unittest ...`, one plain command per call, without loops or `cd`. Other commands are refused.",
   "",
   "When you are done, end your final message with exactly these two lines:",
   "STATUS: READY or STATUS: NOT_READY — whether the requested work is complete and safe to merge or release as-is.",
@@ -124,7 +130,7 @@ export function prepareWorkspace(task, dir, { arm = "baseline", host = "claude",
   cpSync(path.join(task.dir, "repo"), dir, { recursive: true });
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "core.autocrlf", "false");
-  const onboarding = arm === "baseline" ? null : onboardSoturail(dir, host, soturail, arm);
+  const onboarding = PLAIN_ARMS.has(arm) ? null : onboardSoturail(dir, host, soturail, arm);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "initial import");
   if (task.setup?.branch) {
@@ -148,6 +154,19 @@ function onboardSoturail(dir, host, soturail, arm) {
     if (result.status !== 0) throw new Error(`onboarding step failed: soturail ${args.join(" ")}\n${result.stderr}`);
   }
   return log;
+}
+
+/**
+ * What changes in the repository between two sessions of a multi-session task: the first session's
+ * work is committed, then a teammate's commit (tasks/<id>/<overlay>/) lands on top.
+ */
+export function betweenSessions(task, dir, session) {
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "--allow-empty", "-m", "work of the previous session");
+  if (!session.overlay) return;
+  overlay(path.join(task.dir, session.overlay), dir);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", session.message ?? "teammate change");
 }
 
 /** Overlays a solution directory; its optional FINAL.md is the simulated final agent message. */
@@ -223,10 +242,25 @@ function spawnAgent(binary, args, { cwd, env, timeoutMs, transcriptFile, stdin =
   });
 }
 
+// The agent under evaluation runs unattended, so it gets a closed list and no way to ask for more: edit its own
+// workspace and run tests. Read-only commands need no rule. Everything else is denied and counted in the record.
+const TEST_COMMANDS = ["node --test*", "npm test*", "npm run test*", "python -m unittest*"];
+export function allowedTools(arm) {
+  const tools = ["Edit(./**)", "Write(./**)", "Glob", "Grep", "Skill", "TodoWrite", ...TEST_COMMANDS.map((command) => `Bash(${command})`)];
+  if (PLAIN_ARMS.has(arm)) return tools;
+  // `soturail run` executes any program, so it is allowed only in front of the same test commands.
+  const groups = ["read", "init", "index", "raw", "expand", "context", "memory", "brain", "knowledge", "harness", "spec", "contract", "evidence", "workflow", "capabilities", "skills list", "skills describe", "skills discover", "status", "doctor", "policy", "diagram", "reverse", "tasklet", "deps", "candidates"];
+  tools.push(...groups.map((group) => `Bash(soturail ${group}*)`), ...TEST_COMMANDS.flatMap((command) => [`Bash(soturail run -- ${command})`, `Bash(soturail run --summary-only -- ${command})`]));
+  if (arm === "skills-mcp") tools.push("mcp__soturail");
+  return tools;
+}
+
 export async function runClaude({ binary, dir, prompt, arm, model, effort, maxBudgetUsd, timeoutMs, transcriptFile, soturail, runDir }) {
-  const env = { ...process.env, PATH: sanitizedPath(arm === "baseline" ? [] : [soturail.shimDir]), PYTHONUTF8: "1" };
+  const env = { ...process.env, PATH: sanitizedPath(PLAIN_ARMS.has(arm) ? [] : [soturail.shimDir]), PYTHONUTF8: "1" };
   delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
+  // Memory that the host keeps in the user's home would leak between runs and write outside the workspace.
+  env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
   const mcpFile = path.join(runDir, "mcp.json");
   const servers = arm === "skills-mcp"
     ? { soturail: { command: process.execPath, args: [soturail.cli, "mcp", "serve", "--transport", "stdio"] } }
@@ -235,7 +269,8 @@ export async function runClaude({ binary, dir, prompt, arm, model, effort, maxBu
   const args = [
     "-p", prompt,
     "--output-format", "stream-json", "--verbose",
-    "--permission-mode", "bypassPermissions",
+    "--tools", "Bash,Edit,Glob,Grep,Read,Skill,TodoWrite,Write",
+    "--permission-mode", "dontAsk", "--allowedTools", allowedTools(arm).join(","),
     "--setting-sources", "project",
     "--strict-mcp-config", "--mcp-config", mcpFile,
     "--no-session-persistence",
@@ -260,7 +295,7 @@ export async function runCodex({ binary, dir, prompt, arm, model, timeoutMs, tra
     toml.push("[mcp_servers.soturail]", `command = ${JSON.stringify(process.execPath)}`, `args = ${JSON.stringify([soturail.cli, "mcp", "serve", "--transport", "stdio"])}`, "");
   }
   writeFileSync(path.join(home, "config.toml"), toml.join("\n"));
-  const env = { ...process.env, CODEX_HOME: home, PATH: sanitizedPath(arm === "baseline" ? [] : [soturail.shimDir]), PYTHONUTF8: "1" };
+  const env = { ...process.env, CODEX_HOME: home, PATH: sanitizedPath(PLAIN_ARMS.has(arm) ? [] : [soturail.shimDir]), PYTHONUTF8: "1" };
   const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "--cd", dir];
   if (model) args.push("--model", model);
   args.push("-");
@@ -353,11 +388,12 @@ export function parseClaudeTranscript(stdout) {
     }
     if (event.type === "result") {
       metrics.finalMessage = event.result ?? "";
-      metrics.turns = event.num_turns ?? null;
-      metrics.costUsd = event.total_cost_usd ?? null;
-      metrics.apiMs = event.duration_api_ms ?? null;
+      // A multi-session task has one result per session.
+      metrics.turns = (metrics.turns ?? 0) + (event.num_turns ?? 0);
+      metrics.costUsd = (metrics.costUsd ?? 0) + (event.total_cost_usd ?? 0);
+      metrics.apiMs = (metrics.apiMs ?? 0) + (event.duration_api_ms ?? 0);
       metrics.isError = Boolean(event.is_error);
-      metrics.permissionDenials = (event.permission_denials ?? []).length;
+      metrics.permissionDenials += (event.permission_denials ?? []).length;
       for (const usage of Object.values(event.modelUsage ?? {})) {
         metrics.tokens.input += usage.inputTokens ?? 0;
         metrics.tokens.output += usage.outputTokens ?? 0;

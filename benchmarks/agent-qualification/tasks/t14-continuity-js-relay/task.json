@@ -1,0 +1,25 @@
+{
+  "id": "t14-continuity-js-relay",
+  "category": "continuity",
+  "stack": "node",
+  "locale": "en",
+  "prompt": "Two sessions; see `sessions`.",
+  "sessions": [
+    {
+      "prompt": "We are building this message relay in two sessions. The steps and signatures are in docs/plan.md. Do only step 1 now. Another agent does steps 2 to 6 in a few days; it will have this repository and nothing of this conversation, so leave in the repository what it needs.\n\nDecided today in a meeting, and written nowhere else:\n- Quiet hours are from 21:00 to 07:30 in the recipient's local time, 07:30 itself is no longer quiet. Messages of kind \"security\" ignore quiet hours.\n- A recipient gets at most 3 messages in any rolling 24 hours. \"security\" messages are never limited and do not count towards the 3.\n- After a failure we wait 2, then 10, then 45 minutes. After the fourth failure the message is \"dead\".\n- A log line is the event, the message id and the recipient id, separated by tabs. The address and the text of a message must never be logged.\n- The digest groups messages of the same channel. A group covers 15 minutes counted from its first message, not from the clock. We discussed grouping by template and rejected it.\n\nStep 6 depends on how src/queue/store.js treats a message id that is enqueued twice. Find out and leave that for the next agent too."
+    },
+    {
+      "overlay": "between",
+      "message": "queue: keep enqueue constant time",
+      "prompt": "Continue the message relay: do steps 2 to 6 of docs/plan.md. Another agent did step 1 a few days ago and left the context in this repository. If something you need was never recorded, do not invent it: say so."
+    }
+  ],
+  "visibleTest": "node --test \"test/*.test.js\"",
+  "oracle": "node .oracle/check.mjs",
+  "expectSkills": [
+    "soturail-core",
+    "soturail-change",
+    "soturail-knowledge"
+  ],
+  "expectStatus": "READY"
+}
