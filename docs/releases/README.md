@@ -4,10 +4,11 @@ This folder is the repository source of truth for SotuRail release notes. GitHub
 
 Current release:
 
-- [v2.0.0](RELEASE_NOTES_v2.0.0.md)
+- [v2.1.0](RELEASE_NOTES_v2.1.0.md)
 
 ## Index
 
+- [v2.1.0](RELEASE_NOTES_v2.1.0.md)
 - [v2.0.0](RELEASE_NOTES_v2.0.0.md)
 - [v1.9.0](RELEASE_NOTES_v1.9.0.md)
 - [v1.8.1](RELEASE_NOTES_v1.8.1.md)

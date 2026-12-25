@@ -1,6 +1,6 @@
 {
   "name": "soturail",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Local-first agent-native engineering control plane for AI-assisted software development: portable Skills, self-describing capabilities, verified context, evidence, change contracts, provenance and readiness.",
   "type": "module",
   "bin": {
