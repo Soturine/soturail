@@ -1,0 +1,5 @@
+export function normalizeAudit(input) {
+  const name = String(input.name ?? "").trim();
+  if (!name) throw new Error("audit: name is required");
+  return { name, key: name.toLowerCase().replaceAll(" ", "-"), amount: input.amount ?? 0 };
+}

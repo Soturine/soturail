@@ -1,0 +1,20 @@
+[
+  {
+    "id": "bulky",
+    "measure": "weight",
+    "min": 5000,
+    "reward": "free-pallet"
+  },
+  {
+    "id": "big-line",
+    "measure": "amount",
+    "min": 100,
+    "reward": "gift"
+  },
+  {
+    "id": "dozen",
+    "measure": "units",
+    "min": 12,
+    "reward": "sticker"
+  }
+]

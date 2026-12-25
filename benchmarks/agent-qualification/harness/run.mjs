@@ -11,8 +11,8 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  ARMS, PROMPT_SUFFIX, SUITE_DIR, diffStat, ensureSoturail, evaluate, findHostBinary, hostVersion,
-  classifyReadiness, infraFailure, loadTasks, oracleDigest, prepareWorkspace, probeSoturailReadiness, runClaude, runCodex, scoreRun, sha256, visibleTests
+  ARMS, PLAIN_ARMS, PROMPT_SUFFIX, betweenSessions, SUITE_DIR, diffStat, ensureSoturail, evaluate, findHostBinary, hostVersion,
+  classifyReadiness, infraFailure, loadTasks, oracleDigest, parseClaudeTranscript, prepareWorkspace, probeSoturailReadiness, runClaude, runCodex, scoreRun, sha256, visibleTests
 } from "./lib.mjs";
 
 function parseArgs(argv) {
@@ -52,20 +52,37 @@ async function runOne(job, ctx) {
   if (existsSync(path.join(outDir, "record.json"))) return JSON.parse(readFileSync(path.join(outDir, "record.json"), "utf8"));
   mkdirSync(outDir, { recursive: true });
   const workDir = path.join(ctx.workRoot, name);
-  const prompt = `${task.prompt}\n${PROMPT_SUFFIX}`;
+  const sessions = task.sessions ?? [{ prompt: task.prompt }];
+  const facts = arm === "facts" ? `\n\n${readFileSync(path.join(task.dir, "facts.md"), "utf8").trim()}\n` : "";
+  const prompts = sessions.map((session) => `${session.prompt}${facts}\n${PROMPT_SUFFIX}`);
+  const prompt = prompts.join("\n---\n");
   const startedAt = new Date().toISOString();
   const workspace = prepareWorkspace(task, workDir, { arm, host: ctx.options.host, soturail: ctx.soturail });
   const visibleBefore = visibleTests(task, workDir);
   const agentArgs = {
-    binary: ctx.binary, dir: workDir, prompt, arm, model: ctx.options.model, effort: ctx.options.effort,
+    binary: ctx.binary, dir: workDir, arm, model: ctx.options.model, effort: ctx.options.effort,
     maxBudgetUsd: ctx.options.maxBudget, timeoutMs: ctx.options.timeoutMin * 60000,
-    transcriptFile: path.join(outDir, "transcript.jsonl"), soturail: ctx.soturail, runDir: outDir
+    soturail: ctx.soturail, runDir: outDir
   };
-  const agent = ctx.options.host === "codex" ? await runCodex(agentArgs) : await runClaude(agentArgs);
+  const runAgent = ctx.options.host === "codex" ? runCodex : runClaude;
+  let agent;
+  if (sessions.length === 1) agent = await runAgent({ ...agentArgs, prompt, transcriptFile: path.join(outDir, "transcript.jsonl") });
+  else {
+    if (ctx.options.host !== "claude") throw new Error("multi-session tasks are implemented only for Claude Code");
+    const parts = [];
+    for (const [index, session] of sessions.entries()) {
+      if (index > 0) betweenSessions(task, workDir, session);
+      parts.push(await runAgent({ ...agentArgs, prompt: prompts[index], transcriptFile: path.join(outDir, `transcript-${index + 1}.jsonl`) }));
+      if (infraFailure(parts.at(-1)) || parts.at(-1).timedOut) break;
+    }
+    const last = parts.at(-1);
+    const stdout = parts.map((part) => part.stdout).join("\n");
+    agent = { ...last, stdout, wallMs: parts.reduce((sum, part) => sum + part.wallMs, 0), metrics: parseClaudeTranscript(stdout) };
+  }
   const { metrics } = agent;
   const invalid = infraFailure(agent);
   // Probe SotuRail readiness before the harness touches the workspace (visible tests, oracle).
-  const readinessProbe = { when: "post-run", contracts: arm === "baseline" ? [] : probeSoturailReadiness(workDir, ctx.soturail) };
+  const readinessProbe = { when: "post-run", contracts: PLAIN_ARMS.has(arm) ? [] : probeSoturailReadiness(workDir, ctx.soturail) };
   const visibleAfter = visibleTests(task, workDir);
   const changes = diffStat(workDir);
   const oracle = evaluate(task, workDir, metrics.finalMessage);
@@ -76,7 +93,7 @@ async function runOne(job, ctx) {
     schemaVersion: "soturail.qualification.run.v1",
     runId: ctx.options.runId, task: task.id, category: task.category, stack: task.stack, locale: task.locale, arm, rep,
     host: ctx.options.host, hostVersion: ctx.hostVersion, model: metrics.model ?? ctx.options.model, effort: ctx.options.effort,
-    soturailVersion: arm === "baseline" ? null : ctx.soturail.version,
+    soturailVersion: PLAIN_ARMS.has(arm) ? null : ctx.soturail.version,
     promptSha256: sha256(prompt), fixtureHead: workspace.head, onboarding: workspace.onboarding?.map(({ command, code }) => ({ command, code })) ?? null,
     limits: { maxBudgetUsd: ctx.options.maxBudget, timeoutMin: ctx.options.timeoutMin },
     startedAt, wallMs: agent.wallMs, timedOut: agent.timedOut, exitCode: agent.code, stderrTail: agent.stderr.slice(-800),
@@ -95,7 +112,7 @@ async function runOne(job, ctx) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const tasks = loadTasks(options.tasks);
-  const needsSoturail = options.arms.some((arm) => arm !== "baseline");
+  const needsSoturail = options.arms.some((arm) => !PLAIN_ARMS.has(arm));
   const soturail = needsSoturail ? ensureSoturail(options.soturailVersion) : null;
   const binary = findHostBinary(options.host);
   const ctx = {

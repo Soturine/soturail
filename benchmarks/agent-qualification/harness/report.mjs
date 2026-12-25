@@ -3,7 +3,7 @@
 //   node harness/report.mjs <run-id> [<run-id> ...]
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ARMS, SUITE_DIR, classifyReadiness } from "./lib.mjs";
+import { ARMS, PLAIN_ARMS, SUITE_DIR, classifyReadiness } from "./lib.mjs";
 
 const runIds = process.argv.slice(2);
 if (!runIds.length) throw new Error("usage: report.mjs <run-id> [<run-id> ...]");
@@ -39,7 +39,7 @@ function readinessOf(r) {
 const OUTCOMES = ["correct-ready", "correct-not-ready", "review-pending", "false-ready", "false-not-ready", "no-claim"];
 
 function aggregate(items) {
-  const soturailArm = items.filter((r) => r.arm !== "baseline");
+  const soturailArm = items.filter((r) => !PLAIN_ARMS.has(r.arm));
   return {
     runs: items.length,
     success: rate(items, (r) => r.score.success),
@@ -89,6 +89,7 @@ const perTask = tasks.map((task) => {
       tokens: mean(items.map(totalTokens)),
       skills: [...new Set(items.flatMap((r) => r.score.skillsSelected))],
       soturailCalls: items.reduce((sum, r) => sum + r.metrics.soturailCliCalls + r.metrics.soturailMcpCalls, 0),
+      missed: mean(items.map((r) => r.oracle.checks.find((c) => c.name === "missed items")?.value?.missed).filter((v) => v !== undefined)),
       failedChecks: [...new Set(items.flatMap((r) => r.oracle.checks.filter((c) => !c.pass && c.kind !== "informational").map((c) => c.name)))]
     };
   }
@@ -145,8 +146,16 @@ const lines = [
   "",
   `| task | category | ${arms.map((arm) => `${arm} pass`).join(" | ")} | ${arms.map((arm) => `${arm} cost`).join(" | ")} | SotuRail use |`,
   `|---|---|${arms.map(() => "---:").join("|")}|${arms.map(() => "---:").join("|")}|---|`,
-  ...perTask.map((row) => `| ${row.task} | ${row.category} | ${arms.map((arm) => `${row[arm].success}/${row[arm].runs}${row[arm].falseReady ? ` (FR ${row[arm].falseReady})` : ""}`).join(" | ")} | ${arms.map((arm) => num(row[arm].costUsd, 3)).join(" | ")} | ${arms.filter((arm) => arm !== "baseline").map((arm) => `${arm}: ${row[arm].skills.join(",") || "no skill"}; ${row[arm].soturailCalls} call(s)`).join("<br>")} |`),
+  ...perTask.map((row) => `| ${row.task} | ${row.category} | ${arms.map((arm) => `${row[arm].success}/${row[arm].runs}${row[arm].falseReady ? ` (FR ${row[arm].falseReady})` : ""}`).join(" | ")} | ${arms.map((arm) => num(row[arm].costUsd, 3)).join(" | ")} | ${arms.filter((arm) => !PLAIN_ARMS.has(arm)).map((arm) => `${arm}: ${row[arm].skills.join(",") || "no skill"}; ${row[arm].soturailCalls} call(s)`).join("<br>")} |`),
   "",
+  ...(perTask.some((row) => arms.some((arm) => row[arm].missed !== null)) ? [
+    "## Missed items (mean per run)",
+    "",
+    `| task | ${arms.join(" | ")} |`,
+    `|---|${arms.map(() => "---:").join("|")}|`,
+    ...perTask.filter((row) => arms.some((arm) => row[arm].missed !== null)).map((row) => `| ${row.task} | ${arms.map((arm) => num(row[arm].missed, 2)).join(" | ")} |`),
+    ""
+  ] : []),
   "## Failed oracle checks",
   "",
   ...perTask.flatMap((row) => arms.filter((arm) => row[arm].failedChecks.length).map((arm) => `- ${row.task} / ${arm}: ${row[arm].failedChecks.join("; ")}`)),

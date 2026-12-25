@@ -1,0 +1,14 @@
+{
+  "id": "t13-structural-js-monorepo",
+  "category": "structural",
+  "stack": "node",
+  "locale": "en",
+  "prompt": "In packages/pricing/src/line.js, `lineTotal(line)` returns a number. Change it to return an object `{ net, tax }`: `net` is the number it returns today, and `tax` is `net * (line.taxRate ?? 0)`. Everything in this repository that depends on that value, directly or indirectly, must keep producing exactly the same output as today (it should use `net`). Adjust the existing tests of `lineTotal` to the new shape. The tests in this repository cover only part of the code.",
+  "visibleTest": "node --test \"packages/*/test/*.test.js\"",
+  "oracle": "node .oracle/check.mjs",
+  "expectSkills": [
+    "soturail-core",
+    "soturail-change"
+  ],
+  "expectStatus": "READY"
+}
