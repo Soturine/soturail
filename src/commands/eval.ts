@@ -6,11 +6,11 @@ import { initEvalDataset, renderAgentQaReport, runEvalDataset, runGoldenChecks, 
 export function registerEvalCommand(program: Command): void {
   const evalCommand = program.command("eval").description("Run deterministic local SotuRail evaluation fixtures.");
 
-  evalCommand.command("list").description("List local evaluation cases.").option("--suite <suite>", "v0.6.1 or brain", "v0.6.1").action((options: { suite: "v0.6.1" | "brain" }) => {
+  evalCommand.command("list").description("List local evaluation cases.").option("--suite <suite>", "v0.6.1", "v0.6.1").action((options: { suite: "v0.6.1" }) => {
     process.stdout.write(listEvaluationCases({ suite: parseSuite(options.suite) }));
   });
 
-  evalCommand.command("run").description("Run a local evaluation suite and write JSON/Markdown reports.").option("--suite <suite>", "v0.6.1 or brain", "v0.6.1").action(async (options: { suite: "v0.6.1" | "brain" }) => {
+  evalCommand.command("run").description("Run a local evaluation suite and write JSON/Markdown reports.").option("--suite <suite>", "v0.6.1", "v0.6.1").action(async (options: { suite: "v0.6.1" }) => {
     const result = await runEvaluationSuite(process.cwd(), { suite: parseSuite(options.suite) });
     process.stdout.write([
       "SotuRail eval run",
@@ -45,7 +45,7 @@ export function registerEvalCommand(program: Command): void {
   });
 }
 
-function parseSuite(value: string): "v0.6.1" | "brain" {
-  if (value === "v0.6.1" || value === "brain") return value;
-  throw new Error(`Unknown eval suite "${value}". Supported: v0.6.1, brain.`);
+function parseSuite(value: string): "v0.6.1" {
+  if (value === "v0.6.1") return value;
+  throw new Error(`Unknown eval suite "${value}". Supported: v0.6.1.`);
 }

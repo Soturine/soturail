@@ -7,9 +7,8 @@ import { handleLegacyMcpMessage as handleMcpMessage, mcpDoctor, mcpManifest, mcp
 import { readMcpResource } from "../src/core/mcp-resources.js";
 import { agentDoctor, exportAgents, installAgent, mcpConfig } from "../src/core/agent-exporter.js";
 import { formatAgentList } from "../src/core/agent-registry.js";
-import { createSkill, renderSkillList } from "../src/core/skill-store.js";
-import { exportSkills } from "../src/core/skill-exporter.js";
-import { validateSkills } from "../src/core/skill-validator.js";
+import { createProjectSkill, exportPortableSkills } from "../src/core/skill-exporter.js";
+import { loadSkillCatalog } from "../src/core/skill-model.js";
 import { exportHook, hooksDoctor, installHooks, promptOnly } from "../src/commands/hooks.js";
 import { runIndex } from "../src/commands/index.js";
 import { approveMemory, listMemory, proposeMemory, rejectMemory } from "../src/commands/memory.js";
@@ -76,7 +75,7 @@ describe("agent integrations", () => {
     const exported = await exportAgents("all", root);
     const doctor = await agentDoctor(root);
 
-    expect(list).toContain("agents_count: 12");
+    expect(list).toContain("agents_count: 11");
     expect(list).toContain("- antigravity [low]");
     expect(list).toContain("- deepagents-js [medium]");
     expect(exported.written).toContain(path.normalize(".soturail/exports/agents/claude/CLAUDE.md"));
@@ -90,7 +89,7 @@ describe("agent integrations", () => {
     expect(cleanDoctor).toContain(`version: ${SOTURAIL_VERSION}`);
     expect(cleanDoctor).toContain("workspace: ready");
     expect(cleanDoctor).toContain("context_packs:");
-    for (const agent of ["claude", "codex", "gemini", "gemini-legacy", "cursor", "antigravity", "generic", "opencode", "amp", "kiro", "deepagents", "deepagents-js"]) {
+    for (const agent of ["claude", "codex", "gemini", "cursor", "antigravity", "generic", "opencode", "amp", "kiro", "deepagents", "deepagents-js"]) {
       expect(cleanDoctor).toContain(agent);
     }
     expect(cleanDoctor).toContain("Next steps:");
@@ -118,43 +117,16 @@ describe("agent integrations", () => {
 });
 
 describe("skill rail", () => {
-  it("creates, validates and exports a Claude skill", async () => {
+  it("creates a portable Skill that the catalog accepts, and never overwrites one", async () => {
     const root = await tempRoot();
-    const skill = await createSkill("Demo Skill", root);
-    const validation = await validateSkills(root);
-    const exported = await exportSkills("claude", root);
-
-    expect(skill.metadata.id).toBe("demo-skill");
-    expect(validation.ok).toBe(true);
-    expect(exported).toContain(".soturail");
-    await expect(fs.access(path.join(root, ".soturail", "exports", "skills", "claude", "demo-skill.md"))).resolves.toBeUndefined();
-  });
-
-  it("creates a richer starter skill and renders readable list output", async () => {
-    const root = await tempRoot();
-    const emptyList = renderSkillList([], root);
-    const skill = await createSkill("Demo Skill", root);
-    const validation = await validateSkills(root);
-    const listOutput = renderSkillList([skill], root);
-    const yaml = await fs.readFile(path.join(root, ".soturail", "skills", "demo-skill", "skill.yml"), "utf8");
-    const markdown = await fs.readFile(path.join(root, ".soturail", "skills", "demo-skill", "SKILL.md"), "utf8");
-
-    expect(emptyList).toContain("No local skills found.");
-    expect(emptyList).toContain("soturail skills init <name>");
-    expect(validation.ok).toBe(true);
-    expect(yaml).toContain("  - generic");
-    expect(yaml).toContain("  - summarize");
-    expect(yaml).toContain("  - dependency_install");
-    expect(markdown).toContain("## Safe Workflow");
-    expect(markdown).toContain("## Verification Checklist");
-    expect(listOutput).toContain("SotuRail skills");
-    expect(listOutput).toContain("skills_count: 1");
-    expect(listOutput).toContain("- demo-skill [low]");
-    expect(listOutput).toContain("Name: Demo Skill");
-    expect(listOutput).toContain("Targets: claude, codex, gemini, cursor, generic");
-    expect(listOutput).toContain(`Path: ${path.normalize(path.join(".soturail", "skills", "demo-skill"))}`);
-    await expect(fs.access(path.join(root, ".soturail", "skills", "demo-skill", "examples", "README.md"))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(root, ".soturail", "skills", "demo-skill", "validators", "README.md"))).resolves.toBeUndefined();
+    const skill = await createProjectSkill("Revisão de API", root);
+    expect(skill).toMatchObject({ name: "revisao-de-api", path: ".agents/skills/revisao-de-api/SKILL.md" });
+    const catalog = await loadSkillCatalog(root);
+    expect(catalog.skills.find((item) => item.name === skill.name)?.source).toBe("project");
+    expect(catalog.issues).toEqual([]);
+    await expect(createProjectSkill("Revisão de API", root)).rejects.toThrow(/already exists/);
+    expect((await exportPortableSkills(root, { host: "claude" })).skills.map((item) => item.name)).toContain(skill.name);
+    expect(await fs.readFile((await buildContextPack("generic", root)).path, "utf8")).toContain("- revisao-de-api:");
   });
 });
 
@@ -330,10 +302,9 @@ describe("clean-folder installed workflow", () => {
     await runInit(root, { withDocs: true });
     const indexOutput = await runIndex(root);
     const pack = await buildContextPack("generic", root);
-    const skill = await createSkill("demo-skill", root);
-    const listOutput = renderSkillList([skill], root);
-    const validation = await validateSkills(root);
-    const exported = await exportSkills("claude", root);
+    const skill = await createProjectSkill("demo-skill", root);
+    const { issues } = await loadSkillCatalog(root);
+    const exported = await exportPortableSkills(root, { host: "claude" });
     const doctor = await mcpDoctor("0.3.1");
     const manifest = await mcpManifest("0.3.1");
     const hookDoctor = await hooksDoctor(root);
@@ -344,10 +315,8 @@ describe("clean-folder installed workflow", () => {
     await expect(fs.access(path.join(root, "docs", "first-real-workflow.md"))).resolves.toBeUndefined();
     await expect(fs.access(path.join(root, "examples", "mcp", "initialize.json"))).resolves.toBeUndefined();
     await expect(fs.access(pack.path)).resolves.toBeUndefined();
-    await expect(fs.access(path.join(root, ".soturail", "exports", "skills", "claude", "demo-skill.md"))).resolves.toBeUndefined();
-    expect(listOutput).toContain("skills_count: 1");
-    expect(validation.ok).toBe(true);
-    expect(exported).toContain("demo-skill.md");
+    expect(issues).toEqual([]);
+    expect(exported.skills.map((item) => item.name)).toContain(skill.name);
     expect(doctor).toContain("arbitrary_shell_execution: disabled");
     expect(manifest.resources.length).toBeGreaterThan(0);
     expect(manifest.tools.map((tool) => tool.name)).toContain("soturail.context.pack");

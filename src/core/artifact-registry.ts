@@ -3,7 +3,6 @@ import { getWorkspacePaths } from "./config.js";
 
 export type ArtifactPathId =
   | "artifacts"
-  | "brain"
   | "capabilities"
   | "contracts"
   | "evals"
@@ -23,7 +22,6 @@ export class ArtifactRegistry {
     const workspace = getWorkspacePaths(root);
     this.paths = {
       artifacts: workspace.artifactsDir,
-      brain: workspace.brainDir,
       capabilities: workspace.capabilitiesDir,
       contracts: workspace.contractsDir,
       evals: workspace.evalsDir,

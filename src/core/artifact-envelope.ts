@@ -59,6 +59,3 @@ export async function createArtifactEnvelope(options: CreateArtifactEnvelopeOpti
   return ArtifactEnvelopeSchema.parse(envelope);
 }
 
-export function assessArtifactFreshness(envelope: ArtifactEnvelope, workspaceFingerprint: string): ArtifactEnvelope["freshness"] {
-  return envelope.workspaceFingerprint === workspaceFingerprint ? "current" : "stale";
-}

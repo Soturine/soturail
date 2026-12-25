@@ -1,10 +1,10 @@
 import { readApprovedMemory } from "./approved-memory.js";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { ensureWorkspace, getWorkspacePaths, loadConfig, readJsonl } from "./config.js";
+import { ensureWorkspace, getWorkspacePaths, loadConfig } from "./config.js";
 import { getCurrentGitCommit } from "./git.js";
 import { listMcpResources } from "./mcp-resources.js";
-import { readSkills } from "./skill-store.js";
+import { loadSkillCatalog } from "./skill-model.js";
 import { listWorkflows } from "./workflow-store.js";
 import { createSharedContextArtifact, type SharedContextArtifact } from "./context-artifact.js";
 import { createWorkspaceFingerprint } from "./workspace-fingerprint.js";
@@ -139,9 +139,10 @@ async function approvedMemory(root: string): Promise<string> {
 }
 
 async function skillsSummary(root: string): Promise<string> {
-  const skills = await readSkills(root);
+  // The bundled ones are the same in every project; the host already has them.
+  const skills = (await loadSkillCatalog(root)).skills.filter((skill) => skill.source !== "bundled");
   return skills.length > 0
-    ? skills.map((skill) => `- ${skill.metadata.id}: ${skill.metadata.description} [${skill.metadata.risk_level}]`).join("\n")
+    ? skills.map((skill) => `- ${skill.name}: ${skill.description}`).join("\n")
     : "No skills found.";
 }
 

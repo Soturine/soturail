@@ -96,17 +96,12 @@ export async function buildReport(root = process.cwd()): Promise<ReportBuildResu
 export async function reportLatest(root = process.cwd()): Promise<string> {
   const report = await readLatestReport(root);
   if (!report) return "No report found. Run: soturail report build\n";
-  const brainNeedsRefresh = report.status.brain.brainStatus === "needs_refresh" || report.status.brain.brainStatus === "warning";
   return [
     "SotuRail report latest",
     `id: ${report.id}`,
     `version: ${report.version}`,
     `sections: ${report.sections.length}`,
     `warnings: ${report.warnings.length}`,
-    `brain_status: ${report.status.brain.brainStatus}`,
-    ...(brainNeedsRefresh ? [
-      "brain_note: High suspect/stale counts mean the brain evidence may be old; they do not necessarily mean the code is broken."
-    ] : []),
     `json: ${relativeToRoot(root, path.join(getWorkspacePaths(root).reportsDir, "latest.json"))}`,
     `markdown: ${relativeToRoot(root, path.join(getWorkspacePaths(root).reportsDir, "latest.md"))}`,
     `html: ${relativeToRoot(root, path.join(getWorkspacePaths(root).reportsDir, "latest.html"))}`,
@@ -187,8 +182,6 @@ export async function reportDiff(root = process.cwd()): Promise<string> {
     previous: previous?.id ?? null,
     changes: latest && previous ? {
       warnings: latest.warnings.length - previous.warnings.length,
-      brainSuspect: latest.status.brain.suspect - previous.status.brain.suspect,
-      brainStale: latest.status.brain.stale - previous.status.brain.stale,
       benchCases: latest.status.bench.cases - previous.status.bench.cases,
       benchWarnings: latest.status.bench.warnings - previous.status.bench.warnings,
       nativeCandidates: latest.status.native.candidates - previous.status.native.candidates,
@@ -266,7 +259,6 @@ export function renderReportMarkdown(report: SotuRailReport): string {
     "## Summary",
     "",
     `- release: ${report.status.release.releaseCheck}`,
-    `- brain: ${report.status.brain.doctor} (${report.status.brain.brainStatus})`,
     `- eval: passed=${report.status.eval.passed}, failed=${report.status.eval.failed}, warnings=${report.status.eval.warnings}`,
     `- bench: cases=${report.status.bench.cases}, warnings=${report.status.bench.warnings}`,
     `- native: available=${report.status.native.available}, fallback=${report.status.native.fallback}`,
@@ -295,9 +287,6 @@ export function renderReportMarkdown(report: SotuRailReport): string {
     "## Warnings",
     "",
     ...(report.warnings.length > 0 ? report.warnings.map((warning) => `- ${warning}`) : ["- none"]),
-    ...(report.status.brain.brainStatus === "needs_refresh" ? [
-      "- Brain evidence needs refresh: high suspect/stale counts usually mean evidence is old, not necessarily broken code."
-    ] : []),
     ""
   ].join("\n");
 }
@@ -334,14 +323,10 @@ export function renderAgentReport(report: SotuRailReport, agent: ReportAgent): s
     "",
     `Version: ${report.version}`,
     `Release: ${report.status.release.releaseCheck}`,
-    `Brain: ${report.status.brain.doctor} (${report.status.brain.brainStatus})`,
     "",
     "## Known Problems",
     "",
     ...(report.warnings.length > 0 ? report.warnings.slice(0, 12).map((warning) => `- ${warning}`) : ["- none"]),
-    ...(report.status.brain.brainStatus === "needs_refresh" ? [
-      "- High suspect/stale brain counts mean evidence may be old; refresh the brain before relying on claims."
-    ] : []),
     "",
     "## Safe Next Commands",
     "",
@@ -397,7 +382,6 @@ async function writeGithubSummary(root: string, report: SotuRailReport): Promise
     `- Release check: ${report.status.release.releaseCheck}`,
     `- Eval: ${report.status.eval.passed} passed, ${report.status.eval.failed} failed, ${report.status.eval.warnings} warnings`,
     `- Bench: ${report.status.bench.cases} cases, ${report.status.bench.warnings} warnings`,
-    `- Brain: ${report.status.brain.claims} claims, ${report.status.brain.suspect} suspect/stale, status=${report.status.brain.brainStatus}`,
     `- Baseline: ${report.status.baseline.signalsPassed} passed, ${report.status.baseline.signalsFailed} failed`,
     `- Native fallback: ${report.status.native.fallback}`,
     "",
@@ -420,7 +404,7 @@ async function writeGithubSummary(root: string, report: SotuRailReport): Promise
 const SELF_SECTIONS = new Set(["release-readiness", "eval-summary", "benchmark-summary", "native-candidates", "baseline-snapshot"]);
 
 function reportSections(status: SotuRailStatus): ReportSection[] {
-  return allSections(status).filter((item) => status.selfRepository || !(SELF_SECTIONS.has(item.id) || (item.id === "brain-health" && status.brain.claims === 0)));
+  return allSections(status).filter((item) => status.selfRepository || !SELF_SECTIONS.has(item.id));
 }
 
 function allSections(status: SotuRailStatus): ReportSection[] {
@@ -428,9 +412,8 @@ function allSections(status: SotuRailStatus): ReportSection[] {
     section("project-status", "Project Status", status.project.dirty ? "warning" : "ok", `Git ${status.project.gitCommit}; dirty=${status.project.dirty}.`, [], ["soturail status --json"]),
     section("recorded-checks", "Recorded Checks", status.checks.some((check) => check.result === "failed") ? "failed" : status.checks.some((check) => check.result === "outdated") ? "warning" : status.checks.length > 0 ? "ok" : "unknown", status.checks.map((check) => `${check.command}: ${check.result}`).join("; ") || "No check was recorded.", [], ["soturail run -- <command>"]),
     section("release-readiness", "Release Readiness", level(status.release.releaseCheck), `Package ${status.release.packageVersion}, CLI ${status.release.cliVersion}, notes ${status.release.releaseNotesPath}.`, [status.release.releaseNotesPath], ["soturail release check"]),
-    section("brain-health", "Brain Health", brainSeverity(status), `${status.brain.claims} claims, ${status.brain.suspect} suspect, ${status.brain.stale} stale; status=${status.brain.brainStatus}. High suspect/stale counts mean evidence may be old, not necessarily broken code.`, [".soturail/brain/doctor.json"], ["soturail brain stale --repair-plan", "soturail brain consolidate --dry-run", "soturail brain doctor --repair-plan"]),
-    section("eval-summary", "Eval Summary", status.eval.failed > 0 ? "failed" : status.eval.latestReport === "missing" ? "unknown" : "ok", `${status.eval.passed} passed, ${status.eval.failed} failed, ${status.eval.warnings} warnings.`, [status.eval.latestReport], ["soturail eval run --suite brain"]),
-    section("benchmark-summary", "Benchmark Summary", status.bench.warnings > 0 ? "warning" : status.bench.latestReport === "missing" ? "unknown" : "ok", `${status.bench.cases} cases, ${status.bench.warnings} warnings.`, [status.bench.latestReport], ["soturail bench run --suite brain"]),
+    section("eval-summary", "Eval Summary", status.eval.failed > 0 ? "failed" : status.eval.latestReport === "missing" ? "unknown" : "ok", `${status.eval.passed} passed, ${status.eval.failed} failed, ${status.eval.warnings} warnings.`, [status.eval.latestReport], ["soturail eval run"]),
+    section("benchmark-summary", "Benchmark Summary", status.bench.warnings > 0 ? "warning" : status.bench.latestReport === "missing" ? "unknown" : "ok", `${status.bench.cases} cases, ${status.bench.warnings} warnings.`, [status.bench.latestReport], ["soturail bench run --suite all"]),
     section("native-candidates", "Native Candidates", "ok", `${status.native.candidates} candidates; fallback=${status.native.fallback}; available=${status.native.available}.`, [".soturail/native/candidates.json"], ["soturail native candidates"]),
     section("baseline-snapshot", "Baseline Snapshot", status.baseline.signalsFailed > 0 ? "warning" : status.baseline.latestReport === "missing" ? "unknown" : "ok", `${status.baseline.signalsPassed} signals passed, ${status.baseline.signalsFailed} failed.`, [status.baseline.latestReport], ["soturail self baseline --check"]),
     section("workflow-evidence", "Workflow Evidence", status.workflow.latestEvidence ? "ok" : "unknown", `Active workflow: ${status.workflow.activeWorkflow ?? "none"}.`, [status.workflow.latestEvidence ?? "missing"], ["soturail workflow list"]),
@@ -448,12 +431,6 @@ function level(status: StatusLevel): ReportSeverity {
   if (status === "passed") return "ok";
   if (status === "failed") return "failed";
   return status;
-}
-
-function brainSeverity(status: SotuRailStatus): ReportSeverity {
-  if (status.brain.brainStatus === "healthy") return "ok";
-  if (status.brain.brainStatus === "needs_refresh" || status.brain.brainStatus === "warning") return "warning";
-  return level(status.brain.doctor);
 }
 
 async function isJsonParseable(filePath: string): Promise<boolean> {

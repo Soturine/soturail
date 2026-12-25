@@ -355,10 +355,6 @@ export const CAPABILITY_DESCRIPTORS: readonly CapabilityDescriptorV2[] = Object.
   [...CAPABILITY_REGISTRY.map(fromV1), ...V2_EXTENSIONS.map(fromExtension)].map((descriptor) => CapabilityDescriptorV2Schema.parse(descriptor))
 );
 
-export function listCapabilityDescriptors(): readonly CapabilityDescriptorV2[] {
-  return CAPABILITY_DESCRIPTORS;
-}
-
 export function getCapabilityDescriptor(id: string): CapabilityDescriptorV2 | undefined {
   return CAPABILITY_DESCRIPTORS.find((item) => item.id === id);
 }

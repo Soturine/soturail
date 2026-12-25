@@ -23,9 +23,8 @@ import { detectNativeEngine, type ReducerEngine } from "../core/native-engine.js
 import { extractRules } from "../core/rule-extractor.js";
 import { estimateTokens } from "../core/token-estimator.js";
 import { validateRules } from "../core/rule-validator.js";
-import { createSkill } from "../core/skill-store.js";
-import { exportSkills } from "../core/skill-exporter.js";
-import { validateSkills } from "../core/skill-validator.js";
+import { createProjectSkill, exportPortableSkills } from "../core/skill-exporter.js";
+import { loadSkillCatalog } from "../core/skill-model.js";
 import { SOTURAIL_VERSION } from "../core/version.js";
 import { createWorkflow, listWorkflows, startWorkflow } from "../core/workflow-store.js";
 import { compareBenchmarkRail, parseBenchmarkSuite, readBenchmarkRailReport, renderBenchmarkList, renderBenchmarkRun, runBenchmarkRail } from "../core/benchmark-rail.js";
@@ -462,11 +461,11 @@ async function dedupeResult(root: string, mode: "exact" | "similar"): Promise<Be
 
 async function skillRailResult(root: string, mode: "validation" | "export"): Promise<BenchResult> {
   const start = performance.now();
-  const skill = await createSkill(`benchmark ${mode}`, root);
-  const raw = `${skill.metadata.id}\n${skill.markdown}`;
+  const skill = await createProjectSkill(`benchmark ${mode}`, root);
+  const raw = `${skill.name}\n${skill.markdown}`;
   const output = mode === "validation"
-    ? JSON.stringify(await validateSkills(root), null, 2)
-    : await exportSkills("claude", root);
+    ? JSON.stringify((await loadSkillCatalog(root)).issues, null, 2)
+    : JSON.stringify(await exportPortableSkills(root, { host: "claude" }), null, 2);
   const runtime = performance.now() - start;
   return makeResult({
     case_id: mode === "validation" ? "skill-validation" : "skill-export-claude",
@@ -478,7 +477,7 @@ async function skillRailResult(root: string, mode: "validation" | "export"): Pro
     reducedTokens: estimateTokens(output),
     reduction: null,
     runtime,
-    quality: output.includes(mode === "validation" ? "skills_count" : "Exported"),
+    quality: mode === "validation" ? !output.includes('"error"') : output.includes(skill.name),
     notes: "Skill Rail benchmark validates safe schema/export behavior.",
     details: { mode }
   });
@@ -797,11 +796,6 @@ export async function compareEngines(root = process.cwd()): Promise<string> {
   return `${reportPath}\n`;
 }
 
-export async function reportBenchmarks(root = process.cwd()): Promise<string> {
-  const reportPath = path.resolve(benchDirs(root).reports, "latest.md");
-  return fs.readFile(reportPath, "utf8").catch(() => "No benchmark report found. Run soturail bench run first.\n");
-}
-
 export function summarizeBenchmarkResults(results: BenchResult[]): string {
   const grouped = groupByCategory(results);
   const failed = results.filter((result) => !result.quality_passed).length;
@@ -865,7 +859,7 @@ export function registerBenchCommand(program: Command): void {
   bench.command("list").description("List benchmark suites and categories.").action(() => {
     process.stdout.write(renderBenchmarkList());
   });
-  bench.command("run").description("Run benchmarks and write latest JSON/Markdown reports.").option("--engine <engine>", "ts, native, or auto").option("--suite <suite>", "all, brain, reducers, filesystem, or release").action(async (options: BenchOptions) => {
+  bench.command("run").description("Run benchmarks and write latest JSON/Markdown reports.").option("--engine <engine>", "ts, native, or auto").option("--suite <suite>", "all, storage, reducers, filesystem, or release").action(async (options: BenchOptions) => {
     if (options.engine && !options.suite) {
       const results = await runBenchmarks(options);
       process.stdout.write(`Benchmark results written: ${results.length} cases\nbenchmarks/results/latest.json\nbenchmarks/reports/latest.md\n`);

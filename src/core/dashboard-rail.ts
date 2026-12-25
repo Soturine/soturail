@@ -68,8 +68,6 @@ function dashboardHtml(report: SotuRailReport, status: SotuRailStatus): string {
     ["Project Status", `dirty=${status.project.dirty}`],
     ["Release Status", status.release.releaseCheck],
     ["Release Readiness", `package=${status.release.packageVersion}, cli=${status.release.cliVersion}`],
-    ["Brain Health", `${status.brain.claims} claims, suspect=${status.brain.suspect}, stale=${status.brain.stale}, status=${status.brain.brainStatus}`],
-    ["Brain Refresh", status.brain.brainStatus === "needs_refresh" ? "Evidence may be old; run brain stale --repair-plan." : status.brain.brainStatus],
     ["Report Warnings", `${report.warnings.length} warnings`],
     ["Eval Summary", `${status.eval.passed} passed, ${status.eval.failed} failed`],
     ["Benchmark Summary", `${status.bench.cases} cases, ${status.bench.warnings} warnings`],

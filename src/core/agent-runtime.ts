@@ -176,26 +176,6 @@ const capabilityOverrides: Record<AgentId, Omit<AgentCapability, "id" | "display
     recommendedPayloads: ["GEMINI.md", "Markdown", "JSON summaries", "large-context docs"],
     notes: ["Gemini support uses portable prompt/context artifacts and does not assume hooks."]
   },
-  "gemini-legacy": {
-    maturity: "prompt-only",
-    instructionDocs: "supported",
-    rulesSettings: "prompt-only",
-    hooks: "not-supported",
-    mcp: "planned",
-    skills: "supported",
-    contextPacks: "supported",
-    rolePacks: "supported",
-    policyNotes: "supported",
-    installSupport: "prompt-only",
-    dryRunSupport: "supported",
-    backupSupport: "supported",
-    promptOnlyFallback: "supported",
-    safeInstallModes: ["prompt-only"],
-    defaultInstallMode: "prompt-only",
-    configPaths: ["AGENTS.md", "GEMINI.md", ".soturail/agents/gemini-legacy/", ".soturail/exports/agents/gemini-legacy/"],
-    recommendedPayloads: ["AGENTS.md", "GEMINI.md", "Markdown", "JSON summaries", "large-context docs"],
-    notes: ["Gemini legacy/compatible support is prompt-only and aimed at hosts that have not adopted a stable project config contract."]
-  },
   cursor: {
     maturity: "dry-run-first",
     instructionDocs: "supported",
@@ -421,8 +401,7 @@ export async function agentStatus(root = process.cwd()): Promise<AgentRuntimeSta
     detect(root, relativeToRoot(root, paths.contextRolePacksDir), "role_packs"),
     detect(root, relativeToRoot(root, paths.skillsDir), "skills"),
     detect(root, relativeToRoot(root, paths.policyDir), "policy"),
-    detect(root, relativeToRoot(root, paths.runsDir), "runs"),
-    detect(root, relativeToRoot(root, paths.brainExportsDir), "project_brain_exports")
+    detect(root, relativeToRoot(root, paths.runsDir), "runs")
   ]);
   const contextEntries = await listFiles(paths.contextDir);
   const contextPacks = contextEntries.filter((entry) => entry.endsWith(".md"));

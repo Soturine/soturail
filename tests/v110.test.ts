@@ -26,7 +26,6 @@ describe("v1.1.0 host compatibility rail", () => {
     expect(hosts.get("opencode")?.status).toBe("generic-compatible");
     expect(hosts.get("antigravity")?.status).toBe("experimental");
     expect(hosts.get("antigravity")?.priority).toBe("high");
-    expect(hosts.get("gemini-legacy")?.status).toBe("legacy");
     expect(hosts.get("deepagents")?.status).toBe("experimental");
     expect(matrix.hosts.every((host) => host.mutationAllowedByDefault === false)).toBe(true);
   });
@@ -71,7 +70,7 @@ describe("v1.1.0 host compatibility rail", () => {
     expect(report.schemaVersion).toBe("soturail.agent-host-doctor.v1");
     expect(report.host).toBe("antigravity");
     expect(report.blockingIssues).toHaveLength(0);
-    expect(summary.hosts.some((host) => host.host === "gemini-legacy")).toBe(true);
+    expect(summary.hosts.some((host) => host.host === "gemini")).toBe(true);
     expect(JSON.parse(await readFile(doctorJson, "utf8")).host).toBe("antigravity");
     expect(JSON.parse(await readFile(summaryJson, "utf8")).schemaVersion).toBe("soturail.agent-host-doctor-summary.v1");
   });

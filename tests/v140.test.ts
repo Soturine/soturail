@@ -8,15 +8,12 @@ import { registerEvalCommand } from "../src/commands/eval.js";
 import { registerEvidenceCommand } from "../src/commands/evidence.js";
 import { registerKnowledgeCommand } from "../src/commands/knowledge.js";
 import { registerSkillsCommand } from "../src/commands/skills.js";
-import { registerTaskletCommand } from "../src/commands/tasklet.js";
 import { collectEvidence, reportEvidence, verifyEvidence } from "../src/core/evidence-provenance.js";
 import { initEvalDataset, runEvalDataset, runGoldenChecks, runRegression } from "../src/core/agent-qa.js";
 import { compileKnowledge, estimateKnowledge, listKnowledge, updateKnowledge, verifyKnowledge } from "../src/core/knowledge-rail.js";
-import { buildSkill, createSkillTemplate, lintSkillsV2, writeSkillV2Report } from "../src/core/skill-rail-v2.js";
-import { createTasklet, exportTasklet, listTasklets, runTasklet } from "../src/core/tasklet-rail.js";
 import { SOTURAIL_VERSION } from "../src/core/version.js";
 
-describe("v1.4.0 knowledge evidence evaluation skills and tasklets", () => {
+describe("v1.4.0 knowledge evidence evaluation and skills", () => {
   it("estimates, compiles, updates, verifies and lists local knowledge packs", async () => {
     const root = await tempProject();
     const estimate = await estimateKnowledge(["README.md", "docs"], root);
@@ -54,7 +51,6 @@ describe("v1.4.0 knowledge evidence evaluation skills and tasklets", () => {
   it("runs deterministic datasets, golden checks and regression reports", async () => {
     const root = await tempProject();
     await compileKnowledge("project-guide", ["README.md"], root);
-    await createTasklet("review-docs", root);
     await collectEvidence(root);
     const datasetPath = await initEvalDataset(root);
     const dataset = await runEvalDataset(root);
@@ -68,49 +64,17 @@ describe("v1.4.0 knowledge evidence evaluation skills and tasklets", () => {
     expect(golden.cases.find((item) => item.id === "evidence-honesty")?.result).not.toBe("fail");
   }, 60_000);
 
-  it("creates and builds Skill Rail 2.0 packs with safety reports", async () => {
-    const root = await tempProject();
-    const template = await createSkillTemplate("docs-review", root);
-    const built = await buildSkill("project-guide", ["README.md", "docs"], root);
-    const lint = await lintSkillsV2(root);
-    const report = await writeSkillV2Report(root);
-
-    expect(existsSync(path.join(template, "metadata.json"))).toBe(true);
-    expect(existsSync(path.join(built, "source-map.json"))).toBe(true);
-    expect(existsSync(path.join(built, "topics"))).toBe(true);
-    expect(lint.issues.some((issue) => issue.severity === "error")).toBe(false);
-    expect(JSON.parse(await readFile(report.json, "utf8")).schemaVersion).toBe("soturail.skills.report.v2");
-  });
-
-  it("creates, lists, dry-runs and exports tasklets without shell execution", async () => {
-    const root = await tempProject();
-    const created = await createTasklet("review-docs", root);
-    const listed = await listTasklets(root);
-    const simulation = await runTasklet("review-docs", root);
-    const exported = await exportTasklet("review-docs", root);
-
-    expect(created.created).toBe(true);
-    expect(listed.map((item) => item.name)).toContain("review-docs");
-    expect(simulation.mode).toBe("dry-run");
-    expect(simulation.shellCommandsExecuted).toBe(false);
-    expect(await readFile(exported, "utf8")).toContain("not an autonomous agent");
-  });
-
   it("exposes the v1.4 rails through the CLI registration style", async () => {
     const root = await tempProject();
     const knowledge = await captureCommand(root, registerKnowledgeCommand, ["knowledge", "compile", "README.md", "--name", "guide"]);
     const evidence = await captureCommand(root, registerEvidenceCommand, ["evidence", "collect"]);
     const dataset = await captureCommand(root, registerEvalCommand, ["eval", "dataset", "init"]);
-    const skill = await captureCommand(root, registerSkillsCommand, ["skills", "template", "docs-review"]);
-    const tasklet = await captureCommand(root, registerTaskletCommand, ["tasklet", "create", "review-docs"]);
-    const simulation = JSON.parse(await captureCommand(root, registerTaskletCommand, ["tasklet", "run", "review-docs", "--dry-run"]));
+    const skill = await captureCommand(root, registerSkillsCommand, ["skills", "init", "docs-review"]);
 
     expect(knowledge).toContain("Knowledge compiled: guide");
     expect(evidence).toContain("Evidence collected:");
     expect(dataset).toContain("Eval dataset initialized:");
-    expect(skill).toContain("Skill template:");
-    expect(tasklet).toContain("Tasklet created:");
-    expect(simulation.shellCommandsExecuted).toBe(false);
+    expect(skill).toContain("Skill created: docs-review");
   });
 
   it("keeps the reorganized documentation indexed and linked", async () => {
@@ -120,8 +84,6 @@ describe("v1.4.0 knowledge evidence evaluation skills and tasklets", () => {
       "docs/rails/knowledge/knowledge-rail.md",
       "docs/rails/evidence/evidence-provenance-rail.md",
       "docs/rails/evaluation/agent-qa-rail.md",
-      "docs/rails/skills/skill-rail-2.md",
-      "docs/rails/tasklets/tasklet-rail.md",
       "docs/releases/RELEASE_NOTES_v1.4.0.md"
     ]) expect(existsSync(path.join(root, file))).toBe(true);
   });

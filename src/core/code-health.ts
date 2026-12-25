@@ -57,7 +57,6 @@ const stableCommandFiles = new Set([
   "src/commands/status.ts",
   "src/commands/report.ts",
   "src/commands/dashboard.ts",
-  "src/commands/obs.ts",
   "src/commands/bench.ts",
   "src/commands/native.ts",
   "src/commands/self.ts",

@@ -9,7 +9,6 @@ type Register = (program: Command) => void;
 export const COMMANDS: Record<string, () => Promise<Register>> = {
   init: async () => (await import("./init.js")).registerInitCommand,
   agents: async () => (await import("./agents.js")).registerAgentsCommand,
-  brain: async () => (await import("./brain.js")).registerBrainCommand,
   capabilities: async () => (await import("./capabilities.js")).registerCapabilitiesCommand,
   candidates: async () => (await import("./candidates.js")).registerCandidatesCommand,
   contract: async () => (await import("./contract.js")).registerContractCommand,
@@ -38,12 +37,10 @@ export const COMMANDS: Record<string, () => Promise<Register>> = {
   memory: async () => (await import("./memory.js")).registerMemoryCommand,
   mcp: async () => (await import("./mcp.js")).registerMcpCommand,
   native: async () => (await import("./native.js")).registerNativeCommand,
-  obs: async () => (await import("./obs.js")).registerObsCommand,
   policy: async () => (await import("./policy.js")).registerPolicyCommand,
   raw: async () => (await import("./raw.js")).registerRawCommand,
   report: async () => (await import("./report.js")).registerReportCommand,
   rules: async () => (await import("./rules.js")).registerRulesCommand,
-  reverse: async () => (await import("./reverse.js")).registerReverseCommand,
   release: async () => (await import("./release.js")).registerReleaseCommand,
   self: async () => (await import("./self.js")).registerSelfCommand,
   session: async () => (await import("./session.js")).registerSessionCommand,
@@ -51,7 +48,6 @@ export const COMMANDS: Record<string, () => Promise<Register>> = {
   status: async () => (await import("./status.js")).registerStatusCommand,
   doctor: async () => (await import("./doctor.js")).registerDoctorCommand,
   stats: async () => (await import("./stats.js")).registerStatsCommand,
-  tasklet: async () => (await import("./tasklet.js")).registerTaskletCommand,
   validate: async () => (await import("./validate.js")).registerValidateCommand,
   workflow: async () => (await import("./workflow.js")).registerWorkflowCommand
 };

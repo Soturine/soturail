@@ -21,7 +21,6 @@ import { gitChangedFiles } from "../src/core/git.js";
 import { validateJsonFile } from "../src/core/json-validator.js";
 import { captureMemoryFromFile } from "../src/core/memory-rail.js";
 import { RawStore } from "../src/core/raw-store.js";
-import { reverseScan } from "../src/core/reverse-specification.js";
 import { createRunWorkspace, showRunWorkspace } from "../src/core/run-workspace.js";
 import { createWorkflow, planWorkflow, readWorkflow } from "../src/core/workflow-store.js";
 import { createWorkspaceFingerprint } from "../src/core/workspace-fingerprint.js";
@@ -49,8 +48,7 @@ describe("caller-supplied paths stay inside the project", () => {
       ["format", (file) => formatFile(file, {}, root)],
       ["format compare", (file) => compareFormats(file, root)],
       ["validate json", (file) => validateJsonFile(file, {}, root)],
-      ["diagram audit", (file) => auditDiagram(file, root)],
-      ["reverse scan", (file) => reverseScan(file, root)]
+      ["diagram audit", (file) => auditDiagram(file, root)]
     ];
     for (const [name, read] of readers) {
       for (const target of ["../outside/canary.md", path.join(outside, "canary.md"), "link/canary.md"]) {
@@ -76,16 +74,8 @@ describe("caller-supplied paths stay inside the project", () => {
     }
   });
 
-  it("refuses secrets in reverse scans and linked files inside a spec folder", async () => {
+  it("refuses linked files inside a spec folder", async () => {
     const { root, outside } = await projectWithOutside();
-    await fs.writeFile(path.join(root, ".env"), "TOKEN=x\n");
-    await expect(reverseScan(".env", root)).rejects.toThrow(DENIED);
-    await fs.mkdir(path.join(root, "config"));
-    await fs.writeFile(path.join(root, "config", "credentials.json"), JSON.stringify({ note: CANARY }));
-    await fs.writeFile(path.join(root, "config", "app.json"), "{}");
-    // Only app.json: the credentials file next to it is never opened.
-    expect((await reverseScan("config", root)).report.filesScanned).toBe(1);
-
     await fs.mkdir(path.join(root, "specs", "x"), { recursive: true });
     const linked = await fs.symlink(path.join(outside, "tasks.md"), path.join(root, "specs", "x", "tasks.md"), "file").then(() => true, (error: NodeJS.ErrnoException) => {
       // Creating file links needs a privilege on Windows; the other platforms always cover this.

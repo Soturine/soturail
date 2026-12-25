@@ -82,7 +82,7 @@ export async function runSchemaCheck(root = process.cwd(), options: SchemaReadin
     nextCommands: [
       "soturail status --json",
       "soturail report build",
-      "soturail bench run --suite brain",
+      "soturail bench run --suite all",
       "soturail native candidates",
       "soturail self baseline --check",
       "soturail mcp resources report",
@@ -128,8 +128,6 @@ export async function runV1Readiness(root = process.cwd(), options: SchemaReadin
     "soturail status",
     "soturail report",
     "soturail dashboard",
-    "soturail obs",
-    "soturail brain",
     "soturail eval",
     "soturail bench",
     "soturail native",
@@ -152,8 +150,7 @@ export async function runV1Readiness(root = process.cwd(), options: SchemaReadin
     "soturail evidence collect|verify|report",
     "soturail eval dataset init|run",
     "soturail eval golden|regression",
-    "soturail skills template|lint|eval|report|build|fold-in",
-    "soturail tasklet create|list|run --dry-run|export"
+    "soturail skills init|discover|validate|export"
   ];
   const experimentalCommands = ["graph", "parse", "native acceleration", "extended MCP tools", "SotuRail Conductor"];
   const checks = [
@@ -246,7 +243,6 @@ function schemaArtifacts(root: string, strict: boolean): ArtifactSpec[] {
     artifact("baseline", path.join(workspace, "baselines", "latest.json"), false, ["schemaVersion", "createdAt", "version", "signals", "warnings"], true, ["warnings"]),
     artifact("mcp_report_resources", path.join(workspace, "mcp", "report-resources.json"), false, ["schemaVersion", "createdAt", "resources"]),
     artifact("eval", path.join(workspace, "eval", "latest.json"), false, ["schemaVersion", "createdAt", "summary"]),
-    artifact("observability_timeline", path.join(workspace, "observability", "timeline.json"), false, ["schemaVersion", "createdAt", "events"]),
     artifact("harness_audit", path.join(workspace, "harness", "audit.json"), false, ["schemaVersion", "createdAt", "status", "score", "checks", "warnings", "nextCommands"], false, ["checks", "warnings", "nextCommands"]),
     artifact("feature_list", path.join(workspace, "state", "feature_list.json"), false, ["schemaVersion", "active", "features"], false, ["features"]),
     artifact("session", path.join(workspace, "state", "session.json"), false, ["schemaVersion", "id", "objective", "status", "startedAt"]),

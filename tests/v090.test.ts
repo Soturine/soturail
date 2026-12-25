@@ -33,17 +33,17 @@ describe("v0.9.0 benchmark-gated native performance rails", () => {
   it("lists benchmark suites and writes Benchmark Rail 2 reports", async () => {
     const root = await tempProject();
     const list = renderBenchmarkList();
-    const report = await runBenchmarkRail(root, "brain");
+    const report = await runBenchmarkRail(root, "storage");
     const markdown = await readBenchmarkRailReport(root);
     const compare = await compareBenchmarkRail(root);
     const json = JSON.parse(await readFile(path.join(root, ".soturail", "bench", "latest.json"), "utf8")) as typeof report;
 
-    expect(list).toContain("brain-scan");
+    expect(list).toContain("range-hash");
     expect(list).toContain("release-preflight");
     expect(report.schemaVersion).toBe("soturail.bench.v1");
-    expect(report.suite).toBe("brain");
+    expect(report.suite).toBe("storage");
     expect(report.environment.engine).toBe("typescript");
-    expect(report.cases.some((item) => item.category === "brain-scan")).toBe(true);
+    expect(report.cases.some((item) => item.category === "range-hash")).toBe(true);
     expect(report.cases.every((item) => item.durationMs >= 0)).toBe(true);
     expect(json.cases.length).toBe(report.cases.length);
     expect(markdown).toContain("Benchmark Rail 2");
@@ -87,7 +87,7 @@ describe("v0.9.0 benchmark-gated native performance rails", () => {
 
   it("adds performance evidence references to release and workflow evidence", async () => {
     const root = await tempProject();
-    await runBenchmarkRail(root, "brain");
+    await runBenchmarkRail(root, "storage");
     await writeNativeCandidateReport(root);
     await baselineSnapshot(root, "check");
     const release = await runReleasePreflight(root, { runAudit: false, runPack: false, cliCommand: [process.execPath, path.join(root, "dist", "cli.js"), "--version"] });

@@ -3,7 +3,6 @@ import path from "node:path";
 import { buildContextPack, type ContextTarget } from "./context-pack.js";
 import { ensureWorkspace, getWorkspacePaths, relativeToRoot } from "./config.js";
 import { listMcpTools } from "./mcp-tools.js";
-import { listMcpResources } from "./mcp-resources.js";
 import { getAgentProfile, listAgentProfiles, parseAgentId } from "./agent-registry.js";
 import type { AgentExportFile, AgentId, AgentInstallOptions, AgentMode } from "./agent-profile.js";
 import { redactText } from "./report-redaction.js";
@@ -402,13 +401,6 @@ export async function buildAgentExportFiles(agent: AgentId, root = process.cwd()
         { relativePath: "context-pack.md", content: context.payload },
         { relativePath: "prompt-only.md", content: prompt }
       ];
-    case "gemini-legacy":
-      return [
-        { relativePath: "AGENTS.md", content: prompt },
-        { relativePath: "GEMINI.md", content: prompt },
-        { relativePath: "context-pack.md", content: context.payload },
-        { relativePath: "prompt-only.md", content: prompt }
-      ];
     case "cursor":
       return [
         { relativePath: "rules.md", content: cursorRules() },
@@ -556,7 +548,6 @@ function installTargetsFor(agent: AgentId, mode: AgentMode): Array<{ path: strin
     claude: "CLAUDE.md",
     codex: "AGENTS.md",
     gemini: "GEMINI.md",
-    "gemini-legacy": ".soturail/exports/agents/gemini-legacy/AGENTS.md",
     cursor: ".cursor/rules/soturail.mdc",
     antigravity: ".soturail/exports/agents/antigravity/prompt-only.md",
     generic: ".soturail/exports/agents/generic/prompt-only.md",

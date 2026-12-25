@@ -45,20 +45,14 @@ describe("host adapter registry", () => {
     }
     expect(getHostAdapter("claude").skills.projectDir).toBe(".claude/skills");
     expect(getHostAdapter("codex").skills.projectDir).toBe(".agents/skills");
-    expect(getHostAdapter("gemini-legacy").skills.verification).toBe("generic-fallback");
-  });
-
-  it("keeps brain targets valid for every host", () => {
-    const supported = ["claude", "codex", "gemini", "cursor", "generic"];
-    for (const adapter of HOST_ADAPTERS) expect(supported, adapter.id).toContain(adapter.brainTarget);
-    expect(getHostAdapter("antigravity").brainTarget).toBe("generic");
+    expect(getHostAdapter("kiro").skills.verification).toBe("generic-fallback");
   });
 
   it("renders host decoration and setup commands from data", () => {
     expect(decorateForHost(getHostAdapter("claude"), "body", "soturail_report")).toBe("<soturail_report>\nbody\n</soturail_report>\n");
     expect(decorateForHost(getHostAdapter("cursor"), "body", "x")).toContain("## Cursor Notes");
     expect(decorateForHost(getHostAdapter("kiro"), "body", "x")).toBe("body");
-    expect(hostSetupCommand(getHostAdapter("gemini-legacy"))).toBe("soturail agents export --agent gemini-legacy");
+    expect(hostSetupCommand(getHostAdapter("kiro"))).toBe("soturail agents export --agent kiro");
     expect(hostSetupCommand(getHostAdapter("codex"))).toBe("soturail agents install --agent codex --dry-run");
   });
 });

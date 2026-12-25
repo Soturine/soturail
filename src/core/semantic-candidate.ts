@@ -118,7 +118,6 @@ const InterpretationSchema = z.strictObject({
 
 export const SemanticCandidateSchema = z.discriminatedUnion("kind", [ClaimSchema, ImpactSchema, DecisionSchema, QuestionSchema, InterpretationSchema]);
 export type SemanticCandidate = z.infer<typeof SemanticCandidateSchema>;
-export type SemanticCandidateInput = z.input<typeof SemanticCandidateSchema>;
 
 export class SelfPromotionError extends Error {
   constructor(public readonly attemptedState: string) {
