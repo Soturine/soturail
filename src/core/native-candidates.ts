@@ -77,7 +77,7 @@ export async function writeNativeCandidateReport(root = process.cwd()): Promise<
     },
     candidates: nativeCandidates(),
     warnings: ["Native acceleration remains optional and benchmark-gated; unavailable native engines are non-blocking."],
-    nextCommands: ["soturail bench run --suite brain", "soturail native doctor", "soturail native compare"]
+    nextCommands: ["soturail bench run --suite all", "soturail native doctor", "soturail native compare"]
   };
   const dir = path.join(getWorkspacePaths(root).workspace, "native");
   const jsonPath = path.join(dir, "candidates.json");
@@ -146,7 +146,7 @@ export async function nativeDoctor(root = process.cwd()): Promise<string> {
     "- run local benchmarks before approving native acceleration",
     "- treat native unavailable as non-blocking unless the TypeScript fallback fails",
     "recommended_next_command:",
-    candidatePresent ? "- soturail bench run --suite brain" : "- soturail native candidates",
+    candidatePresent ? "- soturail bench run --suite all" : "- soturail native candidates",
     "- soturail native compare"
   ].join("\n") + "\n";
 }
@@ -160,7 +160,7 @@ export async function nativeCompare(root = process.cwd()): Promise<string> {
       "result: skipped",
       "typescript_fallback: OK",
       "reason: optional native engine is unavailable; no native speedup is claimed",
-      "next: soturail bench run --suite brain"
+      "next: soturail bench run --suite all"
     ].join("\n") + "\n";
   }
   return [
@@ -177,14 +177,10 @@ function nativeCandidates(): NativeCandidate[] {
   return [
     candidate("large log reducers", "good-candidate", "Large terminal logs already have reducer fixtures and can be compared against TypeScript output.", "reducer-large-log", "medium", "high"),
     candidate("rangeHash computation", "good-candidate", "Range hashing repeats over source evidence during stale checks.", "range-hash", "low", "medium"),
-    candidate("JSONL scanning", "good-candidate", "Append-only brain records and metrics grow with local usage.", "jsonl-read-write", "low", "medium"),
-    candidate("source-range relocation", "maybe-candidate", "Relocation uses simple text windows and should be measured before native work.", "brain-stale", "medium", "medium"),
-    candidate("duplicate claim clustering", "maybe-candidate", "Claim consolidation scales with record count and token overlap checks.", "brain-consolidate", "medium", "medium"),
+    candidate("JSONL scanning", "good-candidate", "Append-only records and metrics grow with local usage.", "jsonl-read-write", "low", "medium"),
     candidate("recursive file scanning", "maybe-candidate", "Large repositories may spend time walking files, but ignores and file limits must stay identical.", "file-scan", "medium", "medium"),
-    candidate("reverse claims", "maybe-candidate", "Heuristic extraction may benefit from parser help later, but TypeScript remains adequate on small repos.", "reverse-claims", "medium", "medium"),
     candidate("diagram validation", "not-worth-it-yet", "Current validation is lightweight string logic, not a measured bottleneck.", "workflow-evidence", "low", "low", "keep-typescript"),
     candidate("workflow evidence generation", "not-worth-it-yet", "Evidence rendering is I/O and Markdown assembly, not a native hot path yet.", "workflow-evidence", "low", "low", "keep-typescript"),
-    candidate("agent brief rendering", "not-worth-it-yet", "Brief rendering is bounded and review-oriented; native code would add maintenance risk without evidence.", "brain-scan", "low", "low", "keep-typescript"),
     candidate("release preflight", "blocked", "Release gates are orchestration, npm, audit and pack checks; native acceleration would not simplify them.", "release-preflight", "high", "low", "blocked-until-measured")
   ];
 }

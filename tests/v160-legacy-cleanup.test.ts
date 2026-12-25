@@ -6,10 +6,9 @@ import { approveMemory, proposeMemory, searchMemory } from "../src/commands/memo
 import { APPROVED_MEMORY_MIGRATION_ID, ensureApprovedMemoryMigrated, readApprovedMemory } from "../src/core/approved-memory.js";
 import { ensureWorkspace, getWorkspacePaths } from "../src/core/config.js";
 import { buildContextPack } from "../src/core/context-pack.js";
-import { getHostAdapter, hostDeprecationNotice } from "../src/core/host-adapters.js";
 import { migrateLegacySkill } from "../src/core/skill-exporter.js";
 import { loadSkillCatalog } from "../src/core/skill-model.js";
-import { createSkill } from "../src/core/skill-store.js";
+import { writeLegacyPack } from "./helpers/workspace.js";
 
 const temporaryDirectories: string[] = [];
 
@@ -74,10 +73,10 @@ describe("approved memory: migrate then single reader", () => {
   });
 });
 
-describe("legacy skill packs and hosts", () => {
+describe("legacy skill packs", () => {
   it("migrates a v1.5 pack into a portable skill without modifying the pack", async () => {
     const root = await tempRoot();
-    const legacy = await createSkill("Release Review", root);
+    const legacy = await writeLegacyPack("Release Review", root);
     const before = await fs.readFile(path.join(legacy.dir, "skill.yml"), "utf8");
     const result = await migrateLegacySkill("release-review", root);
     expect(result.target).toBe(".agents/skills/release-review");
@@ -86,11 +85,5 @@ describe("legacy skill packs and hosts", () => {
     expect(catalog.skills.find((skill) => skill.name === "release-review")?.source).toBe("project");
     expect(catalog.issues.map((issue) => issue.code)).toContain("legacy_superseded");
     await expect(migrateLegacySkill("release-review", root)).rejects.toThrow(/already exists/);
-  });
-
-  it("marks gemini-legacy as a deprecated compatibility profile of gemini", () => {
-    expect(getHostAdapter("gemini-legacy").deprecated).toMatchObject({ replacement: "gemini", removal: "2.0.0" });
-    expect(hostDeprecationNotice("gemini-legacy")).toMatch(/use "gemini"/);
-    expect(hostDeprecationNotice("gemini")).toBeNull();
   });
 });

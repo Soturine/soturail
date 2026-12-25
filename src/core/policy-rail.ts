@@ -1,4 +1,3 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
 import { makeRailId, pathExists } from "./rail-utils.js";

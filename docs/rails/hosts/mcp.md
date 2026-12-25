@@ -146,7 +146,7 @@ Every resource should have a clear redaction policy and recovery path.
 
 `soturail mcp resources report` writes `.soturail/mcp/report-resources.json` as a static read-only manifest for local report artifacts.
 
-Seed URIs include `soturail://reports/latest`, `soturail://reports/status`, `soturail://reports/agent`, `soturail://brain/status`, `soturail://bench/latest`, `soturail://native/candidates`, `soturail://baseline/latest` and `soturail://observability/timeline`.
+Seed URIs include `soturail://reports/latest`, `soturail://reports/status`, `soturail://reports/agent`, `soturail://bench/latest`, `soturail://native/candidates` and `soturail://baseline/latest`.
 
 These resources do not mutate reports, execute shell commands or expose destructive MCP tools.
 

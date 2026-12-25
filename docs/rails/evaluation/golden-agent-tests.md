@@ -12,7 +12,6 @@ Planned golden targets:
 - MCP host manifest JSON;
 - report and dashboard summaries;
 - skill export bundles;
-- tasklet definitions;
 - evidence/provenance sidecars.
 
 ## What A Golden Test Should Check

@@ -1,6 +1,6 @@
 # Knowledge Graph Rail
 
-Knowledge Graph Rail is the planned v1.3.x direction that builds on Project Brain, Reverse Specification Rail, reports and workflow evidence.
+Knowledge Graph Rail was a plan of v1.3. It was not built, and the roadmap lists it as decided against. This page is kept as history.
 
 ## Goal
 
@@ -81,8 +81,6 @@ Potential edge types:
 
 | Existing rail | Graph input |
 | --- | --- |
-| Project Brain | claims, decisions, stale events, rules |
-| Reverse Specification Rail | claims, specs and gaps extracted from source/docs |
 | Workflow Rail | tasks, phases, evidence and verification |
 | Diagram Rail | `.spec.md` and Mermaid visual contracts |
 | Report Rail | status, warnings and next commands |

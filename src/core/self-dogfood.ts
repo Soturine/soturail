@@ -5,7 +5,7 @@ import { PassThrough, type Writable } from "node:stream";
 import { promisify } from "node:util";
 import { runBenchmarks, summarizeBenchmarkResults, type BenchResult } from "../commands/bench.js";
 import { executeRunCommand, type RunExecutionResult } from "../commands/run.js";
-import { ensureWorkspace, getWorkspacePaths, loadConfig, writeJson } from "./config.js";
+import { ensureWorkspace, getWorkspacePaths, loadConfig } from "./config.js";
 import { scanRepository, writeRepoMap } from "./file-scanner.js";
 import { getCurrentGitCommit } from "./git.js";
 import { estimateTokens } from "./token-estimator.js";

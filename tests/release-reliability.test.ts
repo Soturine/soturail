@@ -9,8 +9,8 @@ import { SOTURAIL_VERSION } from "../src/core/version.js";
 import { makeSotuRailLikeFixture, tempRoot, writeFile } from "./helpers/workspace.js";
 
 describe("self dogfooding", () => {
-  it("exposes the self command in the CLI", () => {
-    const program = buildProgram();
+  it("exposes the self command in the CLI", async () => {
+    const program = await buildProgram();
     expect(program.commands.map((command) => command.name())).toContain("self");
   });
 
@@ -56,7 +56,7 @@ describe("self dogfooding", () => {
 describe("release reliability", () => {
   it("keeps CLI version output in sync with package.json", async () => {
     const packageJson = JSON.parse(await fs.readFile(path.join(process.cwd(), "package.json"), "utf8")) as { version: string };
-    const program = buildProgram();
+    const program = await buildProgram();
 
     expect(SOTURAIL_VERSION).toBe(packageJson.version);
     expect(program.version()).toBe(packageJson.version);

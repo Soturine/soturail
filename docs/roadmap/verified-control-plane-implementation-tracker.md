@@ -72,7 +72,7 @@ The [reconciliation of 2026-12-24](../audits/2026-12-24-roadmap-reconciliation.m
 | ID | Subject | Status | Acceptance / next gate |
 |---|---|:---:|---|
 | HIST-001 | Historical roadmap crosswalk and scope | [x] | Historical plans classified without treating proposed commands as implemented |
-| HIST-002 | Spec workflow expansion | [>] | `spec new|validate|task` exists; decide whether old spec check/plan adds value over Change Contracts **v1.9:** Closed: not extended; joining specs with contracts is a question for 2.0. |
+| HIST-002 | Spec workflow expansion | [>] | `spec new|validate|task` exists; decide whether old spec check/plan adds value over Change Contracts **v1.9:** Closed: not extended; joining specs with contracts is a decision for the owner. |
 | HIST-003 | Design Rail / token lint + host export | [>] | Real repo use case, bounded design contract, tests/benchmark before implementation **v1.9:** Closed. |
 | HIST-004 | Diagram render/diff/sync/from-repo | [>] | Prioritize only if external consumers need these beyond current diagram validation **v1.9:** Closed. |
 | HIST-005 | Knowledge/Code Graph command surface | [>] | Gated behind structural benchmark and evidence-backed edge semantics **v1.9:** Closed. |

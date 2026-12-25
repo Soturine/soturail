@@ -3,21 +3,18 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addMemory, approveMemory, listMemory, proposeMemory, pruneStaleMemory, rejectMemory, searchMemory } from "../src/commands/memory.js";
 import { executeRunCommand } from "../src/commands/run.js";
 import { addSpecTask, createSpec, listSpecTasks, markSpecTaskDone } from "../src/commands/spec.js";
 import { readApprovedMemory } from "../src/core/approved-memory.js";
 import { artifactStore } from "../src/core/artifact-store.js";
-import { getWorkspacePaths, readJsonl } from "../src/core/config.js";
 import { validateMermaidDiagram } from "../src/core/diagram-validator.js";
 import { addFeature, loadFeatureList } from "../src/core/harness-lifecycle.js";
 import { compileKnowledge, verifyKnowledge } from "../src/core/knowledge-rail.js";
 import { captureMemoryFromFile, recallMemory, rememberMemory, renderRecall } from "../src/core/memory-rail.js";
 import { decidePolicyItem, listPolicyQueue, queuePolicyItem } from "../src/core/policy-rail.js";
-import { recallBrain, scanBrain, type BrainClaimRecord } from "../src/core/project-brain.js";
 import { buildStatus } from "../src/core/status-model.js";
-import { reverseGaps } from "../src/core/reverse-specification.js";
 import { createWorkflow, listWorkflows, readWorkflow, reviewWorkflow, startWorkflow } from "../src/core/workflow-store.js";
 
 const execFileAsync = promisify(execFile);
@@ -161,41 +158,14 @@ it("status tells an ordinary project about its own work, not about SotuRail", as
   expect(await agent()).toMatch(/node check\.cjs`: FAILED[\s\S]*1 recorded check\(s\) failed/);
 });
 
-it("deprecated commands say what to use, on stderr only", async () => {
-  const { buildProgram } = await import("../src/cli.js");
-  const program = buildProgram();
-  expect(program.commands.filter((command) => command.description().endsWith("(deprecated)")).map((command) => command.name()).sort()).toEqual(["brain", "obs", "reverse", "tasklet"]);
-  const errors = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-  const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-  const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
-  try {
-    await program.parseAsync(["tasklet", "list"], { from: "user" });
-    expect(errors.mock.calls.join("")).toMatch(/^Deprecated: soturail tasklet .*v2\.0/);
-    expect(output.mock.calls.join("")).not.toContain("Deprecated");
-  } finally {
-    for (const spy of [errors, output, cwd]) spy.mockRestore();
-  }
-});
-
-describe("project brain", () => {
-  const claims = () => readJsonl<BrainClaimRecord>(getWorkspacePaths(root).brainClaimsFile);
-
-  it("records only what is true of the project, once, with the right line", async () => {
-    await write("package.json", '{\n  "private": true,\n  "description": "A shop",\n  "name": "shop",\n  "version": "1.0.0",\n  "scripts": { "test": "node --test" }\n}\n');
-    const { profile } = await scanBrain(root);
-    expect(profile).toMatchObject({ identity: "A shop", knownReleaseProcess: ["npm run test"] });
-    expect((await claims()).map((claim) => [claim.claim, claim.status, claim.sourceRange.startLine])).toEqual([
-      ["Package name is shop.", "verified", 4], ["Package version is 1.0.0.", "verified", 5]
-    ]);
-    expect((await scanBrain(root)).claimsAdded).toBe(0);
-    await write("package.json", '{\n  "name": "shop",\n  "version": "2.0.0"\n}\n');
-    await scanBrain(root);
-    expect((await claims()).map((claim) => [claim.claim, claim.status])).toEqual([
-      ["Package version is 1.0.0.", "stale"], ["Package name is shop.", "verified"], ["Package version is 2.0.0.", "verified"]
-    ]);
-    expect(await recallBrain("kubernetes", root)).toContain("matches_count: 0");
-    expect((await reverseGaps(root)).gaps.some((gap) => gap.gap.includes("Project Brain docs"))).toBe(false);
-  });
+it("a removed command says what to use, and any other loads only itself", async () => {
+  const { buildProgram, main } = await import("../src/cli.js");
+  const { COMMANDS } = await import("../src/commands/registry.js");
+  await expect(main(["node", "soturail", "brain", "scan"])).rejects.toThrow(/removed in 2\.0.*soturail memory/);
+  const names = async (only?: string) => (await buildProgram(only)).commands.map((command) => command.name());
+  for (const name of Object.keys(COMMANDS)) expect(await names(name)).toEqual([name]);
+  expect(await names()).toEqual(Object.keys(COMMANDS));
+  expect(await names("no-such-command")).toEqual(Object.keys(COMMANDS));
 });
 
 it("policy: a decision takes the item out of the queue and cannot be contradicted", async () => {

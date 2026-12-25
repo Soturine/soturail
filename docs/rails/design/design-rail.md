@@ -62,4 +62,3 @@ soturail design export --agent generic
 | Report Rail | report HTML/Markdown style consistency |
 | Diagram Rail | visual-contract consistency |
 | Agent Exports | concise design guidance for hosts |
-| Project Brain | verified design decisions and stale references |

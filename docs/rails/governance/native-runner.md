@@ -45,7 +45,7 @@ npm run build:all      # TypeScript + Rust
 npm run build:native
 soturail bench run --engine native
 soturail bench compare-engines
-soturail bench run --suite brain
+soturail bench run --suite all
 soturail native candidates
 soturail native status
 soturail native compare

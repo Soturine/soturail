@@ -8,21 +8,15 @@ import { appendJsonl, defaultConfig, ensureWorkspace, getWorkspacePaths, readJso
 import { scanRepository } from "./file-scanner.js";
 import { validateJsonFile } from "./json-validator.js";
 import { detectNativeEngine } from "./native-engine.js";
-import { consolidateBrain, scanBrain, staleBrain } from "./project-brain.js";
-import { reverseClaims } from "./reverse-specification.js";
 import { sha256Text } from "./rail-utils.js";
 import { buildWorkflowEvidence } from "./evidence-pack.js";
 import { createWorkflowPlan } from "./workflow-store.js";
 import { runReleasePreflight } from "./release-preflight.js";
 import { SOTURAIL_VERSION } from "./version.js";
 
-export type BenchmarkRailSuite = "all" | "brain" | "reducers" | "filesystem" | "release";
+export type BenchmarkRailSuite = "all" | "storage" | "reducers" | "filesystem" | "release";
 
 export type BenchmarkRailCategory =
-  | "brain-scan"
-  | "brain-stale"
-  | "brain-consolidate"
-  | "reverse-claims"
   | "reducer-large-log"
   | "jsonl-read-write"
   | "range-hash"
@@ -67,7 +61,7 @@ export interface BenchmarkRailReport {
 }
 
 const categorySuites: Record<Exclude<BenchmarkRailSuite, "all">, BenchmarkRailCategory[]> = {
-  brain: ["brain-scan", "brain-stale", "brain-consolidate", "reverse-claims", "jsonl-read-write", "range-hash"],
+  storage: ["jsonl-read-write", "range-hash"],
   reducers: ["reducer-large-log", "format-compare", "json-validate"],
   filesystem: ["file-scan", "workflow-evidence"],
   release: ["release-preflight"]
@@ -87,7 +81,7 @@ export function renderBenchmarkList(): string {
   return [
     "SotuRail bench list",
     "schemaVersion: soturail.bench.v1",
-    "suite_labels: all, brain, reducers, filesystem, release",
+    "suite_labels: all, storage, reducers, filesystem, release",
     "",
     ...benchmarkSuites().flatMap((suite) => [
       `## ${suite.suite}`,
@@ -146,7 +140,7 @@ export async function compareBenchmarkRail(root = process.cwd()): Promise<string
   const latestPath = path.join(getWorkspacePaths(root).workspace, "bench", "latest.json");
   const latest = await fs.readFile(latestPath, "utf8").catch(() => "");
   if (!latest) {
-    return "SotuRail bench compare\nresult: no latest benchmark report\nnext: soturail bench run --suite brain\n";
+    return "SotuRail bench compare\nresult: no latest benchmark report\nnext: soturail bench run --suite all\n";
   }
   const report = JSON.parse(latest) as BenchmarkRailReport;
   const candidateRows = report.cases.map((item) => {
@@ -212,8 +206,8 @@ async function benchmarkReportPreamble(root: string): Promise<string> {
 
 export function parseBenchmarkSuite(value: string | undefined): BenchmarkRailSuite {
   if (!value || value === "all") return "all";
-  if (value === "brain" || value === "reducers" || value === "filesystem" || value === "release") return value;
-  throw new Error(`Unknown benchmark suite "${value}". Supported: all, brain, reducers, filesystem, release.`);
+  if (value === "storage" || value === "reducers" || value === "filesystem" || value === "release") return value;
+  throw new Error(`Unknown benchmark suite "${value}". Supported: all, storage, reducers, filesystem, release.`);
 }
 
 async function runCase(category: BenchmarkRailCategory, root: string): Promise<BenchmarkRailCase> {
@@ -250,29 +244,6 @@ async function runCase(category: BenchmarkRailCategory, root: string): Promise<B
 
 async function caseOperation(category: BenchmarkRailCategory, root: string): Promise<{ recordsRead: number; recordsWritten: number; filesScanned: number; warnings: string[] }> {
   switch (category) {
-    case "brain-scan": {
-      const result = await scanBrain(root);
-      return { recordsRead: 0, recordsWritten: result.claimsAdded, filesScanned: 8, warnings: [] };
-    }
-    case "brain-stale": {
-      await scanBrain(root);
-      await fs.appendFile(path.join(root, "src", "core", "release-preflight.ts"), "\n// benchmark drift\n", "utf8");
-      const result = await staleBrain(root);
-      return { recordsRead: result.freshness.checkedRecords, recordsWritten: result.freshness.events.length, filesScanned: 1, warnings: result.freshness.warnings };
-    }
-    case "brain-consolidate": {
-      await scanBrain(root);
-      const paths = getWorkspacePaths(root);
-      const claims = await readJsonl<Record<string, unknown>>(paths.brainClaimsFile);
-      const first = claims[0];
-      if (first) await appendJsonl(paths.brainClaimsFile, { ...first, id: "claim_bench_duplicate" });
-      const result = await consolidateBrain(root, { dryRun: true });
-      return { recordsRead: result.report.claimsRead, recordsWritten: result.report.canonicalClaims, filesScanned: 0, warnings: [] };
-    }
-    case "reverse-claims": {
-      const result = await reverseClaims("./src", root);
-      return { recordsRead: result.claims.length, recordsWritten: result.claims.length, filesScanned: 6, warnings: [] };
-    }
     case "reducer-large-log": {
       const raw = Array.from({ length: 220 }, (_, index) => `FAIL tests/unit-${index}.test.ts AssertionError at src/app.ts:${index + 1}`).join("\n");
       const reduced = await compressOutputWithEngine("vitest run", raw, "bench-v090-reducer", "ts", root);
@@ -386,14 +357,12 @@ async function createBenchmarkProject(): Promise<string> {
   await fs.writeFile(path.join(root, "package-lock.json"), JSON.stringify({ name: "soturail", version: "0.9.0", lockfileVersion: 3, packages: { "": { name: "soturail", version: "0.9.0" } } }, null, 2), "utf8");
   await fs.writeFile(path.join(root, "dist", "cli.js"), "if (process.argv.includes('--version')) console.log('0.9.0');\n", "utf8");
   await fs.writeFile(path.join(root, ".github", "workflows", "ci.yml"), "name: ci\n", "utf8");
-  await fs.writeFile(path.join(root, "src", "cli.ts"), "registerBrainCommand(program);\nregisterReverseCommand(program);\nregisterWorkflowCommand(program);\n", "utf8");
+  await fs.writeFile(path.join(root, "src", "cli.ts"), "registerWorkflowCommand(program);\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "version.ts"), "export const SOTURAIL_VERSION = \"0.9.0\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "release-preflight.ts"), "export const releaseNotesPath = \"docs/releases/RELEASE_NOTES_v0.9.0.md\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "agent-runtime.ts"), "export const policy = \"No arbitrary shell execution through MCP by default.\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "workflow-store.ts"), "export const workflowStorage = \".soturail/workflows/\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "diagram-validator.ts"), "export const diagramNote = \"lightweight Mermaid validation, not a full parser\";\n", "utf8");
-  await fs.writeFile(path.join(root, "src", "commands", "brain.ts"), "program.command(\"brain\");\n", "utf8");
-  await fs.writeFile(path.join(root, "src", "commands", "reverse.ts"), "program.command(\"reverse\");\n", "utf8");
   await fs.writeFile(path.join(root, "docs", "releases", "README.md"), "# Release Notes\n\nRelease notes live under docs/releases/.\n", "utf8");
   await fs.writeFile(path.join(root, "docs", "releases", "RELEASE_NOTES_v0.9.0.md"), "# Notes\n", "utf8");
   await ensureWorkspace(root);

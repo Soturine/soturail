@@ -50,11 +50,9 @@ export const mcpResources: McpResourceInfo[] = [
   { uri: "soturail://reports/latest", name: "Latest Local Report", mimeType: "text/markdown", description: "Latest redacted local report artifact." },
   { uri: "soturail://reports/status", name: "Unified Status", mimeType: "application/json", description: "Latest unified SotuRail status model." },
   { uri: "soturail://reports/agent", name: "Agent Report", mimeType: "text/markdown", description: "Latest generic agent-readable report." },
-  { uri: "soturail://brain/status", name: "Brain Status", mimeType: "application/json", description: "Latest Project Brain doctor report." },
   { uri: "soturail://bench/latest", name: "Benchmark Rail Latest", mimeType: "application/json", description: "Latest Benchmark Rail 2 report." },
   { uri: "soturail://native/candidates", name: "Native Candidates", mimeType: "application/json", description: "Latest benchmark-gated native candidate report." },
   { uri: "soturail://baseline/latest", name: "Baseline Snapshot", mimeType: "application/json", description: "Latest baseline snapshot report." },
-  { uri: "soturail://observability/timeline", name: "Observability Timeline", mimeType: "application/json", description: "Local observability timeline." },
   { uri: "soturail://agents/host-manifest", name: "Agent Host Manifest", mimeType: "application/json", description: "Read-only host-specific MCP resource manifest." }
 ];
 
@@ -88,16 +86,12 @@ export async function readMcpResource(uri: string, root = process.cwd()): Promis
       return resource(uri, "application/json", await readOptional(path.join(paths.workspace, "status", "latest.json"), "{}"));
     case "soturail://reports/agent":
       return resource(uri, "text/markdown", await readOptional(path.join(paths.workspace, "reports", "agent-generic.md"), "No agent report found. Run soturail report agent --agent generic."));
-    case "soturail://brain/status":
-      return resource(uri, "application/json", await readOptional(paths.brainDoctorFile, "{}"));
     case "soturail://bench/latest":
       return resource(uri, "application/json", await readOptional(path.join(paths.workspace, "bench", "latest.json"), "{}"));
     case "soturail://native/candidates":
       return resource(uri, "application/json", await readOptional(path.join(paths.workspace, "native", "candidates.json"), "{}"));
     case "soturail://baseline/latest":
       return resource(uri, "application/json", await readOptional(path.join(paths.workspace, "baselines", "latest.json"), "{}"));
-    case "soturail://observability/timeline":
-      return resource(uri, "application/json", await readOptional(path.join(paths.workspace, "observability", "timeline.json"), "{}"));
     case "soturail://agents/host-manifest":
       return resource(uri, "application/json", await readOptional(path.join(paths.workspace, "mcp", "host-manifest.json"), "{}"));
     default:
@@ -112,11 +106,9 @@ export async function writeReportResourceManifest(root = process.cwd()): Promise
   await fs.mkdir(dir, { recursive: true });
   const reportResources = mcpResources.filter((resourceInfo) =>
     resourceInfo.uri.startsWith("soturail://reports/")
-    || resourceInfo.uri === "soturail://brain/status"
     || resourceInfo.uri === "soturail://bench/latest"
     || resourceInfo.uri === "soturail://native/candidates"
     || resourceInfo.uri === "soturail://baseline/latest"
-    || resourceInfo.uri === "soturail://observability/timeline"
   );
   await writeJson(filePath, {
     schemaVersion: "soturail.mcp.report-resources.v1",
@@ -207,7 +199,6 @@ async function buildHostManifestResources(root: string, host: string): Promise<M
     hostResource(root, "report-md", "soturail://reports/latest/md", path.join(paths.reportsDir, "latest.md"), "text/markdown", "Latest local report Markdown."),
     hostResource(root, "report-html", "soturail://reports/latest/html", path.join(paths.reportsDir, "latest.html"), "text/html", "Static local report HTML."),
     hostResource(root, "agent-report", `soturail://reports/agent/${host}`, path.join(paths.reportsDir, `agent-${reportAgentName(host)}.md`), "text/markdown", "Host-oriented agent report."),
-    hostResource(root, "brain-brief", `soturail://brain/export/${host}`, path.join(paths.brainExportsDir, `${brainExportName(host)}.md`), "text/markdown", "Project Brain host brief when available."),
     hostResource(root, "schema-check", "soturail://schemas/check", path.join(paths.workspace, "schemas", "check.json"), "application/json", "Schema compatibility check."),
     hostResource(root, "v1-readiness", "soturail://readiness/v1", path.join(paths.workspace, "readiness", "v1.json"), "application/json", "v1 readiness report."),
     hostResource(root, "bench-latest", "soturail://bench/latest", path.join(paths.workspace, "bench", "latest.json"), "application/json", "Latest benchmark report."),
@@ -238,11 +229,6 @@ function hostResource(root: string, id: string, uri: string, filePath: string, m
 function reportAgentName(host: string): string {
   return getHostAdapter(host).reportTarget;
 }
-
-function brainExportName(host: string): string {
-  return getHostAdapter(host).brainTarget;
-}
-
 
 async function readOptional(filePath: string, fallback: string): Promise<string> {
   return fs.readFile(filePath, "utf8").catch(() => fallback);

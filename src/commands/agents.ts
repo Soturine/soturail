@@ -1,5 +1,4 @@
 import type { Command } from "commander";
-import { hostDeprecationNotice } from "../core/host-adapters.js";
 import { explainAgents, lintAgentDocs, splitContextPlan } from "../core/agent-docs-hygiene.js";
 import {
   agentDoctor,
@@ -33,7 +32,6 @@ interface AgentOptions {
 
 export function registerAgentsCommand(program: Command): void {
   const agents = program.command("agents").description("Export and install safe agent integration profiles.");
-  agents.hook("preAction", (_command, action) => warnDeprecatedHost(action.opts()));
 
   agents.command("list").description("List supported agent integration profiles.").action(() => {
     process.stdout.write(formatAgentList());
@@ -109,7 +107,7 @@ export function registerAgentsCommand(program: Command): void {
   agents
     .command("explain")
     .description("Explain what each agent export receives and what stays local.")
-    .requiredOption("--agent <agent>", "claude, codex, gemini, gemini-legacy, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
+    .requiredOption("--agent <agent>", "claude, codex, gemini, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
     .action((options: { agent: string }) => {
       process.stdout.write(explainAgents(options.agent));
     });
@@ -117,7 +115,7 @@ export function registerAgentsCommand(program: Command): void {
   agents
     .command("export")
     .description("Export prompt/context integration files for review.")
-    .requiredOption("--agent <agent>", "claude, codex, gemini, gemini-legacy, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
+    .requiredOption("--agent <agent>", "claude, codex, gemini, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
     .option("--out <path>", "Override the output directory for exports")
     .option("--format <format>", "Export format hint: markdown, tagged, or json")
     .option("--include <scope>", "Include hint for safe context selection")
@@ -135,7 +133,7 @@ export function registerAgentsCommand(program: Command): void {
   agents
     .command("install")
     .description("Install reviewed project-local agent integration files.")
-    .requiredOption("--agent <agent>", "claude, codex, gemini, gemini-legacy, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
+    .requiredOption("--agent <agent>", "claude, codex, gemini, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
     .option("--mode <mode>", "prompt-only, mcp, safe-hooks, or rules")
     .option("--dry-run", "Print planned changes without writing")
     .option("--yes", "Acknowledge reviewed project-local install")
@@ -149,16 +147,9 @@ export function registerAgentsCommand(program: Command): void {
   agents
     .command("uninstall")
     .description("Restore backups for project-local agent integration files when available.")
-    .requiredOption("--agent <agent>", "claude, codex, gemini, gemini-legacy, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
+    .requiredOption("--agent <agent>", "claude, codex, gemini, cursor, antigravity, generic, opencode, amp, kiro, deepagents, deepagents-js, or all")
     .option("--dry-run", "Print planned rollback without writing")
     .action(async (options: AgentOptions) => {
       process.stdout.write(await uninstallAgent(options.agent ?? "all", options.dryRun === undefined ? {} : { dryRun: options.dryRun }));
     });
-}
-
-export function warnDeprecatedHost(options: { agent?: unknown; host?: unknown }): void {
-  for (const value of [options.agent, options.host]) {
-    const notice = typeof value === "string" ? hostDeprecationNotice(value) : null;
-    if (notice) process.stderr.write(`${notice}\n`);
-  }
 }

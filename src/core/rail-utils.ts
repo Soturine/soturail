@@ -6,24 +6,6 @@ export function makeRailId(prefix: string, seed = ""): string {
   return `${prefix}_${stamp}_${sha256Text(`${prefix}:${seed}:${Date.now()}`).slice(0, 8)}`;
 }
 
-/** The same input gives the same id, so that recording it twice does not store it twice. */
-export function stableRailId(prefix: string, seed: string): string {
-  return `${prefix}_${sha256Text(`${prefix}:${seed}`).slice(0, 16)}`;
-}
-
-/** The first line that shares the most words with a statement, from 0, or null when none does. */
-export function bestMatchingLine(lines: string[], statement: string): number | null {
-  const words = [...new Set(statement.toLowerCase().match(/[\p{L}\p{N}@][\p{L}\p{N}_./@-]*[\p{L}\p{N}]/gu) ?? [])].filter((word) => word.length >= 3);
-  let best: { index: number; score: number } | null = null;
-  lines.forEach((line, index) => {
-    const text = line.toLowerCase();
-    // A longer word says more: "soturail" more than "the".
-    const score = words.reduce((sum, word) => sum + (text.includes(word) ? word.length : 0), 0);
-    if (score > (best?.score ?? 3)) best = { index, score };
-  });
-  return (best as { index: number } | null)?.index ?? null;
-}
-
 export function sha256Text(text: string | Buffer): string {
   return createHash("sha256").update(text).digest("hex");
 }

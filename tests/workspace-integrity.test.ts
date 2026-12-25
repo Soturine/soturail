@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { ArtifactStore } from "../src/core/artifact-store.js";
 import { ArtifactRegistry } from "../src/core/artifact-registry.js";
-import { appendJsonlAll, appendNewRecords, loadConfig, readJsonl } from "../src/core/config.js";
+import { appendJsonlAll, loadConfig, readJsonl } from "../src/core/config.js";
 import { scanRepository } from "../src/core/file-scanner.js";
 import { WorkspaceGuard } from "../src/core/workspace-guard.js";
 import { createWorkspaceFingerprint } from "../src/core/workspace-fingerprint.js";
@@ -19,13 +19,6 @@ afterEach(async () => {
 });
 
 describe("batched JSONL appends", () => {
-  it("adds only unknown ids and keeps every line valid", async () => {
-    const root = await temporaryProject();
-    const file = path.join(root, "records.jsonl");
-    expect(await appendNewRecords(file, [{ id: "a", n: 1 }, { id: "b", n: 2 }, { id: "a", n: 3 }])).toBe(2);
-    expect(await appendNewRecords(file, [{ id: "b", n: 4 }, { id: "c", n: 5 }])).toBe(1);
-    expect(await readJsonl(file)).toEqual([{ id: "a", n: 1 }, { id: "b", n: 2 }, { id: "c", n: 5 }]);
-  });
 
   it("keeps concurrent batches whole", async () => {
     const root = await temporaryProject();

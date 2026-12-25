@@ -34,7 +34,7 @@ rejected
 
 ```bash
 soturail bench list
-soturail bench run --suite brain
+soturail bench run --suite all
 soturail native candidates
 soturail native status
 soturail native doctor

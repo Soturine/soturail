@@ -12,7 +12,7 @@ soturail self architecture --check --json
 - Commands parse options and dispatch output.
 - Core modules own domain behavior and storage logic.
 - Core modules should not import `commander` or command modules.
-- Report, dashboard, schema, release and Project Brain code should prefer reusable core helpers over CLI-only logic.
+- Report, dashboard, schema, and release code should prefer reusable core helpers over CLI-only logic.
 - Experimental rails must be marked experimental until promoted.
 - Native paths remain optional; TypeScript fallback must keep working.
 

@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Next major version. The [migration guide](docs/getting-started/migration-v2.md) lists what to use instead of each removed command.
+
+### Changed
+
+- Commands start faster, because each run loads only the command that it needs. On Windows, median of 7 runs against 1.9.0: `--version` 783 to 92 ms, `read` 860 to 288 ms, `memory list` 1339 to 575 ms, `run` 1791 to 979 ms, `status --agent` 2319 to 1153 ms.
+- `skills init` creates a portable Skill in `.agents/skills/<name>/SKILL.md` instead of a v1.5 pack. `skills validate` checks every Skill in the project, and `skills list` is the same as `skills discover`.
+
+### Removed
+
+- `soturail brain`, `obs`, `reverse` and `tasklet`, `rules from-brain`, and the `brain` suites of `eval` and `bench`. A removed command stops with an error that says what to use. No file under `.soturail/` is deleted.
+- `skills template`, `lint`, `eval`, `report`, `build`, `fold-in`, `pack` and `skills export --layout flat`. v1.5 packs are still read, and `skills migrate` still converts them.
+- The host ID `gemini-legacy`. Use `gemini`.
+- The `brain` fields of `status --json` and reports, and the MCP resources `soturail://brain/status` and `soturail://observability/timeline`.
+
 ## [1.9.0] - 2026-12-24
 
 See `docs/releases/RELEASE_NOTES_v1.9.0.md`.

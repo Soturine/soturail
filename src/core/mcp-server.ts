@@ -1,6 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/server";
-import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { listMcpResources, readMcpResource } from "./mcp-resources.js";
 import { callMcpTool, listMcpTools } from "./mcp-tools.js";
@@ -59,7 +57,10 @@ export async function mcpDoctor(version: string): Promise<string> {
 async function newServer(version: string): Promise<McpServer> {
   const info = { name: "soturail", version, description: "Verified local-first engineering control plane" };
   const options = { instructions: "Prefer resources and progressive reads. Raw logs are always redacted over MCP. No arbitrary shell capability is exposed." };
+  // The SDK takes about 0.3 s to load and most callers of this module only need the manifest.
+  const { McpServer } = await import("@modelcontextprotocol/server");
   try {
+    const { loadSkills } = await import("@modelcontextprotocol/server/ext/skills/node");
     return new McpServer(info, { ...options, extensions: [await loadSkills(bundledSkillsDir())] });
   } catch (error) {
     process.stderr.write(`SotuRail MCP: Skills extension unavailable, serving tools only (${error instanceof Error ? error.message : String(error)})\n`);
@@ -160,6 +161,7 @@ export async function handleLegacyMcpMessage(message: any, root = process.cwd(),
 }
 
 export async function serveMcpStdio(root = process.cwd(), version = "0.0.0"): Promise<void> {
+  const { serveStdio } = await import("@modelcontextprotocol/server/stdio");
   serveStdio(() => createMcpServer(root, version), {
     legacy: "serve",
     onerror: (error) => process.stderr.write(`SotuRail MCP error: ${error.message}\n`)

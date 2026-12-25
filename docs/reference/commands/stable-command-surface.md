@@ -7,8 +7,6 @@ SotuRail v1.0.0 froze the first stable local command surface. v1.1–v1.5 added 
 - `soturail status`
 - `soturail report`
 - `soturail dashboard`
-- `soturail obs` (deprecated since 1.9)
-- `soturail brain` (deprecated since 1.9)
 - `soturail eval`
 - `soturail bench`
 - `soturail native`
@@ -37,16 +35,13 @@ SotuRail v1.0.0 froze the first stable local command surface. v1.1–v1.5 added 
 - `soturail evidence collect|verify|report`
 - `soturail eval dataset init|run`
 - `soturail eval golden|regression`
-- `soturail skills template|lint|eval|report|build|fold-in`
-- `soturail tasklet create|list|run --dry-run|export` (deprecated since 1.9)
+- `soturail skills init|list|validate`
 - `soturail capabilities list|describe`
 - `soturail candidates record|list`
 - `soturail contract create|verify|revise|attest`
 - `soturail skills discover|describe|migrate`
-- `soturail skills export --layout portable`
+- `soturail skills export`
 - `soturail mcp smoke`
-
-`soturail reverse` was never on this list and is deprecated too. Each deprecated command says on stderr what to use instead.
 
 Stable means the command should remain local, documented, covered by smoke or contract tests, and changed compatibly where possible.
 
@@ -59,7 +54,7 @@ Stable means the command should remain local, documented, covered by smoke or co
 - Large parser integrations.
 - Full Knowledge Graph runtime.
 - Full Design Rail runtime.
-- Autonomous skill or tasklet execution.
+- Autonomous skill execution.
 - SotuRail Conductor commands and autonomous/runtime behavior.
 
 Experimental surfaces may change before promotion. They must stay local, optional and honest about limitations.
@@ -76,7 +71,7 @@ Advanced commands remain useful for diagnostics, but v1.0 compatibility focuses 
 
 ## Deprecated
 
-v1.6 deprecates legacy flat Skill export, new authoring of v1.5 Skill packs and the `gemini-legacy` host alias, with removal targeted for v2.0. Existing compatibility paths remain available in the v1 line. Every deprecation must name a replacement and removal timing in release notes. See [deprecation policy](../contracts/deprecation-policy.md).
+Nothing is deprecated now. What earlier releases had deprecated was removed in 2.0; see the [migration guide](../../getting-started/migration-v2.md). A new deprecation must name a replacement and a removal release. See the [deprecation policy](../contracts/deprecation-policy.md).
 
 ## Related Contracts
 

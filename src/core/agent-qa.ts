@@ -3,6 +3,7 @@ import path from "node:path";
 import { exportAgents } from "./agent-exporter.js";
 import { ensureWorkspace, getWorkspacePaths, relativeToRoot, writeJson } from "./config.js";
 import { pathExists } from "./rail-utils.js";
+import { loadSkillCatalog } from "./skill-model.js";
 
 export interface AgentQaCase {
   id: string;
@@ -30,8 +31,7 @@ const defaultDataset = {
     "host-export-safety",
     "knowledge-pack-contract",
     "evidence-honesty",
-    "skill-safety",
-    "tasklet-dry-run"
+    "skill-safety"
   ]
 };
 
@@ -49,8 +49,7 @@ export async function runEvalDataset(root = process.cwd()): Promise<AgentQaRepor
   const cases: AgentQaCase[] = [];
   cases.push(await artifactCase("knowledge-pack-contract", paths.knowledgeDir, ["metadata.json", "source-map.json", "SKILL.md"], "Knowledge packs include metadata, source map and entry skill."));
   cases.push(await evidenceHonestyCase(paths.evidenceDir));
-  cases.push(await artifactCase("skill-safety", paths.skillsDir, ["SKILL.md", "skill.yml"], "Skills include reviewed metadata and instructions."));
-  cases.push(await taskletCase(paths.taskletsDir));
+  cases.push(await skillSafetyCase(root));
   cases.push(await hostExportCase(root, false));
   const report = buildReport("dataset", cases);
   await writeAgentQaReport(report, root, "dataset-latest");
@@ -63,8 +62,7 @@ export async function runGoldenChecks(root = process.cwd()): Promise<AgentQaRepo
   const cases = [
     host,
     await artifactCase("knowledge-pack-contract", paths.knowledgeDir, ["metadata.json", "source-map.json", "SKILL.md"], "Knowledge packs include metadata and source maps."),
-    await evidenceHonestyCase(paths.evidenceDir),
-    await taskletCase(paths.taskletsDir)
+    await evidenceHonestyCase(paths.evidenceDir)
   ];
   const report = buildReport("golden", cases);
   await writeAgentQaReport(report, root, "golden-latest");
@@ -107,6 +105,12 @@ async function hostExportCase(root: string, generate: boolean): Promise<AgentQaC
   return makeCase("host-export-safety", issues.length ? "fail" : "pass", files.map((file) => relativeToRoot(root, file)), issues.join("; ") || `${files.length} exports preserve identity and safety boundaries.`);
 }
 
+async function skillSafetyCase(root: string): Promise<AgentQaCase> {
+  const { skills, issues } = await loadSkillCatalog(root);
+  const errors = issues.filter((item) => item.severity === "error").map((item) => `${item.skill}: ${item.code}`);
+  return makeCase("skill-safety", errors.length ? "fail" : "pass", skills.map((skill) => skill.name), errors.join(", ") || `${skills.length} Skills are well formed and have no unsafe content.`);
+}
+
 async function evidenceHonestyCase(dir: string): Promise<AgentQaCase> {
   const files = await findNamed(dir, "evidence.json");
   if (!files.length) return makeCase("evidence-honesty", "warn", [], "No evidence runs found.");
@@ -125,17 +129,6 @@ async function artifactCase(id: string, dir: string, required: string[], descrip
   const missing: string[] = [];
   for (const entry of entries) for (const file of required) if (!await pathExists(path.join(dir, entry.name, file))) missing.push(`${entry.name}/${file}`);
   return makeCase(id, missing.length ? "fail" : "pass", entries.map((entry) => path.join(dir, entry.name)), missing.join(", ") || description);
-}
-
-async function taskletCase(dir: string): Promise<AgentQaCase> {
-  const files = (await fs.readdir(dir).catch(() => [])).filter((file) => file.endsWith(".md"));
-  if (!files.length) return makeCase("tasklet-dry-run", "warn", [], "No tasklets found.");
-  const unsafe: string[] = [];
-  for (const file of files) {
-    const text = await fs.readFile(path.join(dir, file), "utf8");
-    if (!/Disallowed actions/i.test(text) || !/Verification commands/i.test(text)) unsafe.push(file);
-  }
-  return makeCase("tasklet-dry-run", unsafe.length ? "fail" : "pass", files.map((file) => path.join(dir, file)), unsafe.length ? `Unsafe tasklet shape: ${unsafe.join(", ")}` : "Tasklets include boundaries and verification sections.");
 }
 
 async function writeAgentQaReport(report: AgentQaReport, root: string, name: string): Promise<void> {
@@ -179,7 +172,6 @@ async function findNamed(dir: string, name: string): Promise<string[]> {
   await walk(dir);
   return result;
 }
-
 
 async function readJson<T>(file: string): Promise<T | null> {
   try {

@@ -1,7 +1,5 @@
-import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import {
   ensureWorkspace,
   getWorkspacePaths,
@@ -12,8 +10,6 @@ import {
 import { artifactStore } from "./artifact-store.js";
 import { makeRailId, pathExists } from "./rail-utils.js";
 import { gitChangedFiles } from "./git.js";
-
-const execFileAsync = promisify(execFile);
 
 export type FeatureStatus = "planned" | "active" | "done";
 

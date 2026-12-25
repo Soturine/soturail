@@ -1,9 +1,7 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { stableSlug } from "./rail-utils.js";
 
-export const SkillTargetSchema = z.enum(["claude", "codex", "gemini", "cursor", "generic"]);
-export type SkillTarget = z.infer<typeof SkillTargetSchema>;
+const SkillTargetSchema = z.enum(["claude", "codex", "gemini", "cursor", "generic"]);
 
 export const SkillMetadataSchema = z.object({
   id: z.string().min(1).regex(/^[a-z0-9][a-z0-9-]*$/),
@@ -28,37 +26,8 @@ export interface SkillRecord {
   dir: string;
 }
 
-export const defaultForbiddenPatterns = [
-  "rm -rf",
-  "curl | sh",
-  "git push",
-  "cat .env",
-  "printenv | curl",
-  "secret exfiltration"
-];
-export const defaultHumanApprovals = ["destructive_command", "remote_write", "dependency_install"];
-
 export function slugifySkillName(name: string): string {
   return stableSlug(name, { fallback: "skill" });
-}
-
-export function stableSkillHash(metadata: Omit<SkillMetadata, "content_hash">, markdown: string): string {
-  const normalized = JSON.stringify({ ...metadata, content_hash: undefined, markdown });
-  return createHash("sha256").update(normalized).digest("hex");
-}
-
-export function stringifySkillYaml(metadata: SkillMetadata): string {
-  const scalar = (value: string) => value.includes(":") || value.includes("#") ? JSON.stringify(value) : value;
-  const lines: string[] = [];
-  for (const [key, value] of Object.entries(metadata)) {
-    if (Array.isArray(value)) {
-      lines.push(`${key}:`);
-      for (const item of value) lines.push(`  - ${scalar(item)}`);
-    } else {
-      lines.push(`${key}: ${scalar(String(value))}`);
-    }
-  }
-  return `${lines.join("\n")}\n`;
 }
 
 export function parseSkillYaml(text: string): Record<string, unknown> {

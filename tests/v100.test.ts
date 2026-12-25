@@ -9,7 +9,6 @@ import { runBenchmarkRail } from "../src/core/benchmark-rail.js";
 import { buildDashboard } from "../src/core/dashboard-rail.js";
 import { writeReportResourceManifest } from "../src/core/mcp-resources.js";
 import { writeNativeCandidateReport } from "../src/core/native-candidates.js";
-import { collectObservability, observabilitySummary } from "../src/core/observability-rail.js";
 import { buildReport } from "../src/core/report-rail.js";
 import { runReleasePreflight } from "../src/core/release-preflight.js";
 import { runArchitectureCheck, runCodeHealth } from "../src/core/code-health.js";
@@ -114,28 +113,16 @@ describe("v1.0.0 stable context os contracts", () => {
       expect(text).not.toMatch(/\b(SoturAI|trading|finance|backtest)\b/i);
     }
   });
-
-  it("collects observability summary from local artifacts", async () => {
-    const root = await preparedProject();
-    await collectObservability(root);
-    const summary = await observabilitySummary(root);
-    expect(summary).toContain("SotuRail Observability Summary");
-    const events = await readFile(path.join(root, ".soturail", "observability", "events.jsonl"), "utf8");
-    for (const line of events.trim().split(/\r?\n/).filter(Boolean)) {
-      expect(JSON.parse(line).schemaVersion).toBe("soturail.obs.event.v1");
-    }
-  });
 });
 
 async function preparedProject(): Promise<string> {
   const root = await tempProject();
-  await runBenchmarkRail(root, "brain");
+  await runBenchmarkRail(root, "storage");
   await writeNativeCandidateReport(root);
   await baselineSnapshot(root, "check");
   await buildReport(root);
   await buildDashboard(root);
   await writeReportResourceManifest(root);
-  await collectObservability(root);
   await runCodeHealth(root, { strict: true });
   await runArchitectureCheck(root, { strict: true });
   return root;

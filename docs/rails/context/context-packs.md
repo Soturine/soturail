@@ -293,7 +293,6 @@ Context Packs connect directly to the newer knowledge and host-routing plans:
 
 - [`knowledge-rail.md`](../knowledge/knowledge-rail.md): compile docs/specs/notes into on-demand topic packs instead of loading everything into one prompt.
 - [`host-router-rail.md`](../hosts/host-router-rail.md): translate one local context source into host-specific exports for Claude, Codex, Cursor, OpenCode, Gemini and generic Markdown.
-- [`tasklet-rail.md`](../tasklets/tasklet-rail.md): attach a small task template to a minimal context pack.
 - [`resilience-rail.md`](../governance/resilience-rail.md): warn when a context pack implies expensive, provider-dependent or long-running workflows.
 - [`agent-qa-rail.md`](../evaluation/agent-qa-rail.md): test whether compact/role-specific context packs preserve required facts.
 

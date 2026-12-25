@@ -13,7 +13,7 @@ import {
   skillRequirements,
   validateSkillModel
 } from "../src/core/skill-model.js";
-import { createSkill } from "../src/core/skill-store.js";
+import { writeLegacyPack } from "./helpers/workspace.js";
 
 const temporaryDirectories: string[] = [];
 
@@ -92,7 +92,7 @@ describe("portable Skill model", () => {
 describe("generic portable export", () => {
   it("projects bundled and v1.5 skills into Agent Skills directories without rewriting sources", async () => {
     const root = await tempRoot();
-    const legacy = await createSkill("Revisão de segurança", root);
+    const legacy = await writeLegacyPack("Revisão de segurança", root);
     const before = sha(await fs.readFile(path.join(legacy.dir, "SKILL.md"), "utf8")) + sha(await fs.readFile(path.join(legacy.dir, "skill.yml"), "utf8"));
     const result = await exportPortableSkills(root);
     const names = result.skills.map((skill) => skill.name);

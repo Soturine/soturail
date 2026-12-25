@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach } from "vitest";
+import { slugifySkillName } from "../../src/core/skill-schema.js";
 
 const tempRoots: string[] = [];
 
@@ -41,3 +42,15 @@ export async function makeSotuRailLikeFixture(): Promise<string> {
 afterEach(async () => {
   await Promise.all(tempRoots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })));
 });
+
+/** A v1.5 Skill pack, as projects that used `skills init` before 2.0 still have it. */
+export async function writeLegacyPack(name: string, root: string): Promise<{ dir: string }> {
+  const id = slugifySkillName(name);
+  const dir = path.join(root, ".soturail", "skills", id);
+  await writeFile(path.join(dir, "SKILL.md"), `# ${name}\n\nUse this skill for ${name}.\n`);
+  await writeFile(path.join(dir, "skill.yml"), [
+    `id: ${id}`, `name: ${name}`, `description: Safe local-first workflow skill for ${name}.`, "version: 0.1.0", "author: fixture", "risk_level: low",
+    "targets:", "  - generic", "allowed_tools:", "  - read", "created_at: 2026-08-24", `content_hash: ${"0".repeat(64)}`, ""
+  ].join("\n"));
+  return { dir };
+}

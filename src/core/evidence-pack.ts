@@ -1,19 +1,14 @@
-import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import { ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot } from "./config.js";
 import type { HarnessFailureRecord } from "./harness-rail.js";
 import type { PolicyDecision } from "./policy-rail.js";
 import type { RawRunRecord } from "./raw-store.js";
-import { readBrainCounts } from "./project-brain.js";
 import { detectNativeEngine } from "./native-engine.js";
 import { makeRailId, pathExists } from "./rail-utils.js";
 import { readWorkflow } from "./workflow-store.js";
 import { SOTURAIL_VERSION } from "./version.js";
 import { gitChangedFiles } from "./git.js";
-
-const execFileAsync = promisify(execFile);
 
 export async function buildWorkflowEvidence(id: string, root = process.cwd()): Promise<{ path: string; content: string }> {
   await ensureWorkspace(root);
@@ -34,7 +29,6 @@ export async function buildWorkflowEvidence(id: string, root = process.cwd()): P
   const diagramValidationPath = path.join(paths.diagramsDir, "validation.json");
   const offloadIds = await listOffloadIds(paths.contextOffloadDir);
   const packageVersion = await readPackageVersion(root);
-  const brainCounts = await readBrainCounts(root).catch(() => null);
   const native = await detectNativeEngine(root).catch(() => null);
   const benchJsonPath = path.join(paths.workspace, "bench", "latest.json");
   const benchMdPath = path.join(paths.workspace, "bench", "latest.md");
@@ -44,7 +38,6 @@ export async function buildWorkflowEvidence(id: string, root = process.cwd()): P
   const reportJsonPath = path.join(paths.reportsDir, "latest.json");
   const reportHtmlPath = path.join(paths.reportsDir, "latest.html");
   const dashboardIndexPath = path.join(paths.workspace, "dashboard", "index.html");
-  const observabilityTimelinePath = path.join(paths.workspace, "observability", "timeline.json");
   const mcpReportResourcesPath = path.join(paths.workspace, "mcp", "report-resources.json");
   const releaseNotesPath = packageVersion ? path.join(root, "docs", "releases", `RELEASE_NOTES_v${packageVersion}.md`) : "";
   const reportId = makeRailId("evidence", id);
@@ -107,15 +100,6 @@ export async function buildWorkflowEvidence(id: string, root = process.cwd()): P
     `- diagram_validation: ${await pathExists(diagramValidationPath) ? relativeToRoot(root, diagramValidationPath) : "missing"}`,
     `- eval_report: ${await pathExists(evalReportPath) ? relativeToRoot(root, evalReportPath) : "missing"}`,
     "",
-    "## Project Brain Evidence",
-    "",
-    `- brain_profile: ${await pathExists(paths.brainProjectProfileFile) ? relativeToRoot(root, paths.brainProjectProfileFile) : "missing"}`,
-    `- brain_claims: ${brainCounts?.claims ?? 0}`,
-    `- brain_gaps: ${brainCounts?.gaps ?? 0}`,
-    `- brain_stale_events: ${brainCounts?.staleEvents ?? 0}`,
-    `- brain_suspect_or_stale: ${brainCounts?.suspectOrStale ?? 0}`,
-    `- brain_doctor: ${await pathExists(paths.brainDoctorFile) ? relativeToRoot(root, paths.brainDoctorFile) : "missing"}`,
-    "",
     "## Performance Evidence",
     "",
     `- latest_benchmark_json: ${await pathExists(benchJsonPath) ? relativeToRoot(root, benchJsonPath) : "missing"}`,
@@ -125,13 +109,12 @@ export async function buildWorkflowEvidence(id: string, root = process.cwd()): P
     `- engine_status: typescript fallback OK; native_available=${native?.available ?? false}`,
     "- performance_warnings: no native speedup claimed without a local benchmark report.",
     "",
-    "## Local Report And Observability Evidence",
+    "## Local Report Evidence",
     "",
     `- status_json: ${await pathExists(statusJsonPath) ? relativeToRoot(root, statusJsonPath) : "missing"}`,
     `- report_json: ${await pathExists(reportJsonPath) ? relativeToRoot(root, reportJsonPath) : "missing"}`,
     `- report_html: ${await pathExists(reportHtmlPath) ? relativeToRoot(root, reportHtmlPath) : "missing"}`,
     `- dashboard_html: ${await pathExists(dashboardIndexPath) ? relativeToRoot(root, dashboardIndexPath) : "missing"}`,
-    `- observability_timeline: ${await pathExists(observabilityTimelinePath) ? relativeToRoot(root, observabilityTimelinePath) : "missing"}`,
     `- mcp_report_resources: ${await pathExists(mcpReportResourcesPath) ? relativeToRoot(root, mcpReportResourcesPath) : "missing"}`,
     "- report_policy: local artifacts only; no cloud telemetry upload; static dashboard by default.",
     "",

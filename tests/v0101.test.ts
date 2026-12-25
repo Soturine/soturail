@@ -9,7 +9,6 @@ import { runBenchmarkRail } from "../src/core/benchmark-rail.js";
 import { buildDashboard, dashboardDoctor } from "../src/core/dashboard-rail.js";
 import { writeReportResourceManifest } from "../src/core/mcp-resources.js";
 import { writeNativeCandidateReport } from "../src/core/native-candidates.js";
-import { collectObservability, observabilitySummary } from "../src/core/observability-rail.js";
 import { buildReport, exportReport, reportRedact } from "../src/core/report-rail.js";
 import { runSchemaCheck, runV1Readiness } from "../src/core/schema-readiness.js";
 import { buildStatus } from "../src/core/status-model.js";
@@ -56,12 +55,11 @@ describe("v0.10.1 JSON stability and v1 readiness", () => {
     expect(parsed.version).toBe(SOTURAIL_VERSION);
     expect(Array.isArray(parsed.nextCommands)).toBe(true);
     expect(disk.schemaVersion).toBe("soturail.status.v1");
-    expect(disk.brain.brainStatus).toBeDefined();
   });
 
   it("writes parseable report, export, MCP, bench, native and baseline JSON artifacts", async () => {
     const root = await tempProject();
-    await runBenchmarkRail(root, "brain");
+    await runBenchmarkRail(root, "storage");
     await writeNativeCandidateReport(root);
     await baselineSnapshot(root, "check");
     const report = await buildReport(root);
@@ -101,38 +99,27 @@ describe("v0.10.1 JSON stability and v1 readiness", () => {
     expect(redacted).toContain(normalHash);
   });
 
-  it("checks dashboard local data and de-duplicates observability events", async () => {
+  it("checks dashboard local data", async () => {
     const root = await tempProject();
-    await runBenchmarkRail(root, "brain");
+    await runBenchmarkRail(root, "storage");
     await writeNativeCandidateReport(root);
     await baselineSnapshot(root, "check");
     await buildReport(root);
     await buildDashboard(root);
 
     const doctor = await dashboardDoctor(root);
-    const first = await collectObservability(root);
-    const second = await collectObservability(root);
-    const summary = await observabilitySummary(root);
-    const eventsRaw = await readFile(path.join(root, ".soturail", "observability", "events.jsonl"), "utf8");
 
     expect(doctor).toContain("report_json_parseable: true");
     expect(doctor).toContain("external_network_refs: false");
-    expect(first.events.length).toBeGreaterThan(0);
-    expect(second.events.length).toBe(0);
-    expect(summary).toContain("Latest Warnings");
-    for (const line of eventsRaw.trim().split(/\r?\n/)) {
-      expect(JSON.parse(line).schemaVersion).toBe("soturail.obs.event.v1");
-    }
   });
 
   it("runs schema checks and v1 readiness with valid JSON outputs", async () => {
     const root = await tempProject();
-    await runBenchmarkRail(root, "brain");
+    await runBenchmarkRail(root, "storage");
     await writeNativeCandidateReport(root);
     await baselineSnapshot(root, "check");
     await buildReport(root);
     await writeReportResourceManifest(root);
-    await collectObservability(root);
 
     const schema = await runSchemaCheck(root);
     const readiness = await runV1Readiness(root);

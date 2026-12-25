@@ -6,7 +6,6 @@ import { baselineSnapshot } from "../src/core/baseline-snapshot.js";
 import { buildDashboard, dashboardDoctor } from "../src/core/dashboard-rail.js";
 import { writeReportResourceManifest } from "../src/core/mcp-resources.js";
 import { writeNativeCandidateReport } from "../src/core/native-candidates.js";
-import { collectObservability, observabilityExport, observabilitySummary, observabilityTimeline } from "../src/core/observability-rail.js";
 import { buildReport, exportReport, reportAgent, reportDiff, reportDoctor, reportGithubSummary, reportLatest, reportRedact } from "../src/core/report-rail.js";
 import { buildStatus } from "../src/core/status-model.js";
 import { runBenchmarkRail } from "../src/core/benchmark-rail.js";
@@ -48,7 +47,7 @@ describe("v0.10.0 local reports observability and dashboard rail", () => {
 
   it("builds reports exports latest summaries agent reports and GitHub summaries", async () => {
     const root = await tempProject();
-    await runBenchmarkRail(root, "brain");
+    await runBenchmarkRail(root, "storage");
     await writeNativeCandidateReport(root);
     await baselineSnapshot(root, "check");
 
@@ -63,7 +62,7 @@ describe("v0.10.0 local reports observability and dashboard rail", () => {
     const diff = await reportDiff(root);
 
     expect(built.report.schemaVersion).toBe("soturail.report.v1");
-    expect(built.report.sections.some((section) => section.id === "brain-health")).toBe(true);
+    expect(built.report.sections.some((section) => section.id === "native-candidates")).toBe(true);
     expect(latest).toContain("SotuRail report latest");
     expect(htmlExport.path.endsWith("export.html")).toBe(true);
     expect(mdExport.path.endsWith("export.md")).toBe(true);
@@ -101,25 +100,6 @@ describe("v0.10.0 local reports observability and dashboard rail", () => {
     expect(dashboard.output).toContain("server_required: false");
     expect(okDoctor).toContain("ok: true");
     expect(badDoctor).toContain("external_network_refs: true");
-  });
-
-  it("collects observability events and exports local summaries", async () => {
-    const root = await tempProject();
-    await runBenchmarkRail(root, "brain");
-    await writeNativeCandidateReport(root);
-    await baselineSnapshot(root, "check");
-    await buildReport(root);
-
-    const collect = await collectObservability(root);
-    const summary = await observabilitySummary(root);
-    const timeline = await observabilityTimeline(root);
-    const exported = await observabilityExport(root);
-
-    expect(collect.events.length).toBeGreaterThan(0);
-    expect(summary).toContain("SotuRail Observability Summary");
-    expect(timeline).toContain("soturail.obs.timeline.v1");
-    expect(exported).toContain("SotuRail obs export");
-    expect(await readFile(path.join(root, ".soturail", "observability", "events.jsonl"), "utf8")).toContain("soturail.obs.event.v1");
   });
 
   it("writes read-only MCP report resource manifest", async () => {

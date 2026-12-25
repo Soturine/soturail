@@ -16,7 +16,7 @@ export interface WorktreePlan {
 }
 
 export function safeBranchName(id: string): string {
-  return `soturail/${id.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase()}`;
+  return `soturail/${id.replace(/[^a-zA-Z0-9._]+/g, "-").replace(/^-|-$/g, "").toLowerCase()}`;
 }
 
 export async function planWorktree(root: string, workflowId: string, dryRun = true): Promise<WorktreePlan> {

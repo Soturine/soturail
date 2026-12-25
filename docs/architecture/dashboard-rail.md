@@ -33,6 +33,6 @@ Dashboard cards cover project status, release status, brain health, eval summary
 
 ## v0.10.1 Polish
 
-Dashboard cards now call out release readiness, report warnings, Project Brain freshness, benchmark warnings, native fallback status, baseline snapshot status and next commands.
+Dashboard cards now call out release readiness, report warnings, benchmark warnings, native fallback status, baseline snapshot status and next commands.
 
 `dashboard doctor` also checks that local report/status JSON data files are parseable. It still does not open a browser, start a server, use external CDNs or upload telemetry.

@@ -2,21 +2,16 @@
 
 Skill Rail packages SotuRail operating procedures for AI agents. v1.6 changes the design goal from "export a prompt file for a host" to **make SotuRail discoverable and usable by agents through portable Skills backed by canonical capabilities**.
 
-Current v1.5 commands remain supported:
+Commands:
 
 ```bash
-soturail skills init demo-skill
+soturail skills init review-api                       # .agents/skills/review-api/SKILL.md
 soturail skills list
 soturail skills validate
-soturail skills suggest --query "publish npm release"
-soturail skills route --task "fix failing test"
-soturail skills export --target claude
-soturail skills export --target codex
-soturail skills export --target gemini
-soturail skills export --target cursor
-soturail skills export --target generic
-soturail skills pack --format json
-soturail skills pack --format markdown
+soturail skills describe soturail-core
+soturail skills export --target claude --install      # the directory that the host reads
+soturail skills export --target generic               # .soturail/exports/skills/portable/
+soturail skills migrate <v1.5 pack>
 ```
 
 ## MCP Skills extension
@@ -173,7 +168,7 @@ Skill evals should test:
 - task correctness;
 - recovery from unavailable providers.
 
-See [Skill Rail 2.0](skill-rail-2.md) for the current pack format and [Agent-Native Semantic Architecture](../../architecture/agent-native-semantic-architecture.md) for the v1.6 target.
+See [Agent-Native Semantic Architecture](../../architecture/agent-native-semantic-architecture.md) for the design.
 
 ## Implementation status (v1.6.0)
 
@@ -195,7 +190,7 @@ Selection fixtures are scored by agent evaluations; deterministic tests only pro
 
 Approval, side-effect and evidence requirements are **derived** from the capabilities a skill uses; a skill does not restate them. Project skills placed in `.agents/skills/<name>/SKILL.md` are loaded into the same catalog.
 
-`--layout flat` (the v1.5 single-file export) remains for compatibility and is deprecated (removal target v2.0.0).
+The v1.5 single-file export (`--layout flat`) was removed in 2.0.
 
 ## Agent bootstrap
 

@@ -247,7 +247,7 @@ export async function runReleasePreflight(
     "benchmark_report",
     "benchmark report evidence",
     existsSync(benchReport),
-    existsSync(benchReport) ? path.relative(resolvedRoot, benchReport) : "missing; run soturail bench run --suite brain",
+    existsSync(benchReport) ? path.relative(resolvedRoot, benchReport) : "missing; run soturail bench run --suite all",
     false
   );
   addGate(

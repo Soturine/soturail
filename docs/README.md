@@ -12,6 +12,7 @@ Start with the [Quickstart](getting-started/quickstart.md) and [Usage](getting-s
 - [Migration To v1](getting-started/migration-v1.md)
 - [Migration To v1.5](getting-started/migration-v1.5.md)
 - [Migration To v1.6](getting-started/migration-v1.6.md)
+- [Migration To v2](getting-started/migration-v2.md)
 
 ## Product Areas
 
@@ -21,7 +22,6 @@ Start with the [Quickstart](getting-started/quickstart.md) and [Usage](getting-s
 - [Evidence And Reports](rails/evidence/)
 - [Evaluation And Agent QA](rails/evaluation/)
 - [Skills](rails/skills/)
-- [Tasklets](rails/tasklets/)
 - [Agent Hosts And MCP](rails/hosts/)
 - [Governance And Policy](rails/governance/)
 - [Spec, Design And Diagram](rails/design/)

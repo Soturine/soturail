@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { compressOutputWithEngine } from "../compressors/index.js";
 import { lintAgentDocs } from "./agent-docs-hygiene.js";
-import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl, writeJson } from "./config.js";
+import { appendJsonl, ensureWorkspace, getWorkspacePaths, writeJson } from "./config.js";
 import { buildRolePack, offloadContext, restoreOffload, routeContext, selectContext } from "./context-intelligence.js";
 import { validateMermaidDiagram } from "./diagram-validator.js";
 import { buildWorkflowEvidence } from "./evidence-pack.js";
@@ -13,9 +13,7 @@ import { initHarnessContract, checkHarnessContract, noteHarnessFailure } from ".
 import { validateJsonFile } from "./json-validator.js";
 import { rememberMemory, recallMemory } from "./memory-rail.js";
 import { decidePolicyItem, queuePolicyItem } from "./policy-rail.js";
-import { brainDoctor, consolidateBrain, exportBrain, initBrain, recallBrain, rulesFromBrain, scanBrain, staleBrain } from "./project-brain.js";
-import { makeRailId, summarizeText } from "./rail-utils.js";
-import { reverseClaims, reverseExport, reverseGaps, reverseScan, reverseSpecs } from "./reverse-specification.js";
+import { makeRailId } from "./rail-utils.js";
 import { estimateTokens } from "./token-estimator.js";
 import { createWorkflow } from "./workflow-store.js";
 
@@ -47,7 +45,7 @@ export interface EvaluationRun {
   };
 }
 
-export type EvaluationSuiteName = "v0.6.1" | "brain";
+export type EvaluationSuiteName = "v0.6.1";
 
 export interface EvaluationOptions {
   suite?: EvaluationSuiteName;
@@ -68,32 +66,14 @@ const caseList = [
   ["diagram-validation-quality", "diagram", "Diagram validation catches invalid syntax and workflow warnings."]
 ] as const;
 
-const brainCaseList = [
-  ["brain-claim-quality", "brain", "Verified claims include source paths, hashes and validation status."],
-  ["brain-stale-doc-detection", "brain", "Stale detection records source drift for changed evidence."],
-  ["brain-rule-extraction", "rules", "Brain-derived rules link back to claims or decisions."],
-  ["brain-agent-brief-quality", "agents", "Brain export includes rules, gaps, safe commands and source references."],
-  ["reverse-spec-coverage", "reverse", "Reverse specs include source claims and acceptance criteria."],
-  ["gap-detection-quality", "reverse", "Reverse gaps are explicit and source-linked."],
-  ["decision-trace-quality", "brain", "Brain recall explains match reason, status, confidence and source."],
-  ["brain-claim-deduplication", "brain", "Claim consolidation groups duplicates without deleting history."],
-  ["brain-stale-repair-guidance", "brain", "Stale checks can write safe repair guidance."],
-  ["brain-agent-brief-safety", "agents", "Agent briefs keep stale claims out of verified sections."],
-  ["brain-source-range-relocation", "brain", "Moved source ranges are reported as relocation candidates."],
-  ["brain-rules-link-integrity", "rules", "Brain-derived rules keep source links and avoid stale active rules."],
-  ["brain-doctor-actionability", "brain", "Brain doctor reports actionable next commands."],
-  ["brain-export-section-limits", "agents", "Brain exports stay bounded by section limits."]
-] as const;
-
 export function listEvaluationCases(options: EvaluationOptions = {}): string {
   const suite = options.suite ?? "v0.6.1";
-  const cases = suite === "brain" ? brainCaseList : caseList;
   return [
     "SotuRail evaluation cases",
     `suite: ${suite}`,
-    `cases_count: ${cases.length}`,
+    `cases_count: ${caseList.length}`,
     "",
-    ...cases.map(([id, group, title]) => `- ${id} [${group}] ${title}`)
+    ...caseList.map(([id, group, title]) => `- ${id} [${group}] ${title}`)
   ].join("\n") + "\n";
 }
 
@@ -102,8 +82,7 @@ export async function runEvaluationSuite(root = process.cwd(), options: Evaluati
   const suite = options.suite ?? "v0.6.1";
   const evalRoot = await createEvalProject();
   const cases: EvaluationCase[] = [];
-  const casesToRun = suite === "brain" ? brainCaseList : caseList;
-  for (const [id, group, title] of casesToRun) {
+  for (const [id, group, title] of caseList) {
     cases.push(await runCase(id, group, title, evalRoot, suite));
   }
   const run: EvaluationRun = {
@@ -133,7 +112,6 @@ export async function readEvaluationReport(root = process.cwd()): Promise<string
 
 async function runCase(id: string, group: string, title: string, root: string, suite: EvaluationSuiteName): Promise<EvaluationCase> {
   try {
-    if (suite === "brain") return runBrainCase(id, group, title, root);
     switch (id) {
       case "memory-recall-quality":
         return await memoryRecallCase(id, group, title, root);
@@ -161,45 +139,6 @@ async function runCase(id: string, group: string, title: string, root: string, s
         return diagramCase(id, group, title);
       default:
         return makeCase(id, group, title, "warn", { reason: "case not implemented" }, []);
-    }
-  } catch (error) {
-    return makeCase(id, group, title, "fail", { error: error instanceof Error ? error.message : String(error) }, []);
-  }
-}
-
-async function runBrainCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  try {
-    switch (id) {
-      case "brain-claim-quality":
-        return await brainClaimQualityCase(id, group, title, root);
-      case "brain-stale-doc-detection":
-        return await brainStaleCase(id, group, title, root);
-      case "brain-rule-extraction":
-        return await brainRuleCase(id, group, title, root);
-      case "brain-agent-brief-quality":
-        return await brainBriefCase(id, group, title, root);
-      case "reverse-spec-coverage":
-        return await reverseSpecCase(id, group, title, root);
-      case "gap-detection-quality":
-        return await reverseGapCase(id, group, title, root);
-      case "decision-trace-quality":
-        return await brainRecallCase(id, group, title, root);
-      case "brain-claim-deduplication":
-        return await brainDedupCase(id, group, title, root);
-      case "brain-stale-repair-guidance":
-        return await brainRepairCase(id, group, title, root);
-      case "brain-agent-brief-safety":
-        return await brainBriefSafetyCase(id, group, title, root);
-      case "brain-source-range-relocation":
-        return await brainRelocationCase(id, group, title, root);
-      case "brain-rules-link-integrity":
-        return await brainRuleIntegrityCase(id, group, title, root);
-      case "brain-doctor-actionability":
-        return await brainDoctorActionabilityCase(id, group, title, root);
-      case "brain-export-section-limits":
-        return await brainExportLimitCase(id, group, title, root);
-      default:
-        return makeCase(id, group, title, "warn", { reason: "brain case not implemented" }, []);
     }
   } catch (error) {
     return makeCase(id, group, title, "fail", { error: error instanceof Error ? error.message : String(error) }, []);
@@ -382,183 +321,6 @@ function diagramCase(id: string, group: string, title: string): EvaluationCase {
   return makeCase(id, group, title, ok ? "pass" : "fail", { invalid, warning }, ["diagram-validator"]);
 }
 
-async function brainClaimQualityCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await initBrain(root);
-  const scan = await scanBrain(root);
-  const claims = await readJsonl<Record<string, unknown>>(getWorkspacePaths(root).brainClaimsFile);
-  const verifiedWithSources = claims.filter((claim) =>
-    claim["status"] === "verified"
-    && typeof claim["sourcePath"] === "string"
-    && typeof claim["fileHash"] === "string"
-    && typeof claim["rangeHash"] === "string"
-  );
-  return makeCase(id, group, title, verifiedWithSources.length > 0 ? "pass" : "fail", {
-    claimsAdded: scan.claimsAdded,
-    verifiedWithSources: verifiedWithSources.length
-  }, [getWorkspacePaths(root).brainClaimsFile]);
-}
-
-async function brainStaleCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  await fs.appendFile(path.join(root, "src", "core", "release-preflight.ts"), "\n// changed for brain stale eval\n", "utf8");
-  const stale = await staleBrain(root);
-  return makeCase(id, group, title, stale.freshness.suspect + stale.freshness.stale + stale.freshness.warnings.length > 0 ? "pass" : "fail", {
-    suspect: stale.freshness.suspect,
-    stale: stale.freshness.stale,
-    warnings: stale.freshness.warnings
-  }, [getWorkspacePaths(root).brainFreshnessFile]);
-}
-
-async function brainRuleCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const result = await rulesFromBrain(root);
-  const linked = result.rules.every((rule) => rule.sourceClaimIds.length > 0 || (rule.sourceDecisionIds?.length ?? 0) > 0);
-  return makeCase(id, group, title, result.rules.length > 0 && linked ? "pass" : "fail", {
-    rules: result.rules.length,
-    linked
-  }, [result.markdownPath, getWorkspacePaths(root).brainRulesFile]);
-}
-
-async function brainBriefCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  await reverseGaps(root);
-  await rulesFromBrain(root);
-  const result = await exportBrain("codex", root);
-  const ok = result.content.includes("Verified Claims")
-    && result.content.includes("Active Rules")
-    && result.content.includes("Known Gaps")
-    && result.content.includes("Safe Commands")
-    && result.content.includes("Do not overclaim");
-  return makeCase(id, group, title, ok ? "pass" : "fail", { path: result.path }, [result.path]);
-}
-
-async function reverseSpecCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await reverseScan("./src", root);
-  await reverseClaims("./src", root);
-  const specs = await reverseSpecs("./src", root);
-  const contents = await Promise.all(specs.paths.map((specPath) => fs.readFile(specPath, "utf8")));
-  const ok = contents.some((content) => content.includes("## Source Claims") && content.includes("## Acceptance Criteria"));
-  return makeCase(id, group, title, ok ? "pass" : "fail", { specs: specs.paths.length }, specs.paths);
-}
-
-async function reverseGapCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const gaps = await reverseGaps(root);
-  const exported = await reverseExport("agent", root);
-  return makeCase(id, group, title, gaps.gaps.length > 0 && exported.path.endsWith("reverse-agent-brief.md") ? "pass" : "warn", {
-    gaps: gaps.gaps.length,
-    export: exported.path
-  }, [gaps.markdownPath, exported.path]);
-}
-
-async function brainRecallCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const recall = await recallBrain("release notes docs releases", root);
-  const ok = recall.includes("Release notes") && recall.includes("Status/confidence") && recall.includes("Reason:") && recall.includes("Source:");
-  return makeCase(id, group, title, ok ? "pass" : "fail", { recall: summarizeText(recall, 500) }, [getWorkspacePaths(root).brainClaimsFile]);
-}
-
-async function brainDedupCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const paths = getWorkspacePaths(root);
-  const claims = await readJsonl<Record<string, unknown>>(paths.brainClaimsFile);
-  const releaseClaim = claims.find((claim) => String(claim["claim"]).includes("Release notes live under docs/releases"));
-  if (releaseClaim) {
-    await appendJsonl(paths.brainClaimsFile, { ...releaseClaim, id: "claim_eval_duplicate_release_notes" });
-  }
-  const result = await consolidateBrain(root, { dryRun: true });
-  return makeCase(id, group, title, result.report.duplicateGroups > 0 && result.report.mergedClaims > 0 ? "pass" : "fail", {
-    duplicateGroups: result.report.duplicateGroups,
-    mergedClaims: result.report.mergedClaims
-  }, [getWorkspacePaths(root).brainConsolidationReportMd]);
-}
-
-async function brainRepairCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  await fs.writeFile(path.join(root, "src", "core", "release-preflight.ts"), "export const releaseNotesPath = \"docs/notes/RELEASE.md\";\n", "utf8");
-  const result = await staleBrain(root, { repairPlan: true });
-  const repair = await fs.readFile(getWorkspacePaths(root).brainRepairPlanMd, "utf8");
-  return makeCase(id, group, title, repair.includes("recommended_command") && repair.includes("human_action") ? "pass" : "fail", {
-    suggestions: result.repairPlan?.suggestions.length ?? 0
-  }, [getWorkspacePaths(root).brainRepairPlanMd]);
-}
-
-async function brainBriefSafetyCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const paths = getWorkspacePaths(root);
-  const claims = await readJsonl<Record<string, unknown>>(paths.brainClaimsFile);
-  const releaseClaim = claims.find((claim) => String(claim["claim"]).includes("Release notes live under docs/releases"));
-  if (releaseClaim) {
-    await appendJsonl(paths.brainClaimsFile, { ...releaseClaim, id: "claim_eval_stale_release_notes", status: "stale" });
-  }
-  const result = await exportBrain("codex", root, { limit: 5 });
-  const verifiedSection = result.content.split("## Verified Claims")[1]?.split("## Active Rules")[0] ?? "";
-  const staleSection = result.content.split("## Stale Claims")[1]?.split("## Safe Commands")[0] ?? "";
-  const ok = !verifiedSection.includes("claim_eval_stale_release_notes") && staleSection.includes("claim_eval_stale_release_notes");
-  return makeCase(id, group, title, ok ? "pass" : "fail", { path: result.path }, [result.path]);
-}
-
-async function brainRelocationCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  await fs.writeFile(path.join(root, "src", "core", "release-preflight.ts"), [
-    "// unrelated header",
-    "export const other = true;",
-    "",
-    "// Release notes live under docs/releases/.",
-    "export const releaseNotesPath = \"docs/releases/RELEASE_NOTES_v1.2.3.md\";",
-    ""
-  ].join("\n"), "utf8");
-  const result = await staleBrain(root, { repairPlan: true });
-  const relocated = result.freshness.events.some((event) => event.status === "relocated" && event.candidateRange);
-  return makeCase(id, group, title, relocated ? "pass" : "warn", {
-    events: result.freshness.events.map((event) => ({ id: event.recordId, status: event.status, reason: event.reason, similarity: event.similarity }))
-  }, [getWorkspacePaths(root).brainFreshnessFile]);
-}
-
-async function brainRuleIntegrityCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const paths = getWorkspacePaths(root);
-  const claims = await readJsonl<Record<string, unknown>>(paths.brainClaimsFile);
-  const releaseClaim = claims.find((claim) => String(claim["claim"]).includes("Release notes live under docs/releases"));
-  if (releaseClaim) {
-    await appendJsonl(paths.brainStaleEventsFile, {
-      schemaVersion: "soturail.brain.stale-event.v1",
-      id: "stale_eval_release_notes",
-      recordId: releaseClaim["id"],
-      reason: "eval stale source",
-      previousHash: "sha256-old",
-      currentHash: "sha256-new",
-      status: "stale",
-      createdAt: new Date().toISOString()
-    });
-  }
-  const result = await rulesFromBrain(root);
-  const linked = result.rules.every((rule) => rule.sourceClaimIds.length > 0 || (rule.sourceDecisionIds?.length ?? 0) > 0);
-  const staleExcluded = !result.rules.some((rule) => rule.status === "active" && rule.sourceClaimIds.includes(String(releaseClaim?.["id"] ?? "")));
-  return makeCase(id, group, title, linked && staleExcluded ? "pass" : "fail", {
-    linked,
-    staleExcluded,
-    rules: result.rules.length
-  }, [result.markdownPath, result.jsonPath]);
-}
-
-async function brainDoctorActionabilityCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const result = await brainDoctor(root, { repairPlan: true });
-  const ok = result.output.includes("soturail brain consolidate --dry-run")
-    && result.output.includes("soturail brain stale --repair-plan")
-    && result.output.includes("soturail eval run --suite brain");
-  return makeCase(id, group, title, ok ? "pass" : "fail", { output: summarizeText(result.output, 500) }, [getWorkspacePaths(root).brainDoctorFile]);
-}
-
-async function brainExportLimitCase(id: string, group: string, title: string, root: string): Promise<EvaluationCase> {
-  await scanBrain(root);
-  const result = await exportBrain("codex", root, { limit: 3 });
-  const verifiedSection = result.content.split("## Verified Claims")[1]?.split("## Active Rules")[0] ?? "";
-  const bullets = verifiedSection.split(/\r?\n/).filter((line) => line.startsWith("- ")).length;
-  return makeCase(id, group, title, bullets <= 3 ? "pass" : "fail", { bullets }, [result.path]);
-}
-
 function makeCase(
   id: string,
   group: string,
@@ -580,15 +342,13 @@ async function createEvalProject(): Promise<string> {
   await fs.mkdir(path.join(root, "tests"), { recursive: true });
   await fs.writeFile(path.join(root, "README.md"), "# Eval Project\n\nSotuRail local-first Context OS evaluation fixture.\n", "utf8");
   await fs.writeFile(path.join(root, "package.json"), "{\"name\":\"soturail\",\"version\":\"1.2.3\",\"scripts\":{\"test\":\"vitest run\",\"build\":\"tsc\"}}\n", "utf8");
-  await fs.writeFile(path.join(root, "src", "cli.ts"), "registerBrainCommand(program);\nregisterReverseCommand(program);\nregisterWorkflowCommand(program);\n", "utf8");
+  await fs.writeFile(path.join(root, "src", "cli.ts"), "registerWorkflowCommand(program);\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "version.ts"), "export const SOTURAIL_VERSION = \"1.2.3\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "release-preflight.ts"), "export const releaseNotesPath = \"docs/releases/RELEASE_NOTES_v1.2.3.md\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "agent-runtime.ts"), "export const policy = \"No arbitrary shell execution through MCP by default.\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "workflow-store.ts"), "export const workflowStorage = \".soturail/workflows/\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "diagram-validator.ts"), "export const diagramNote = \"lightweight Mermaid validation, not a full parser\";\n", "utf8");
   await fs.writeFile(path.join(root, "src", "core", "evaluation-suite.ts"), "export const evalPath = \".soturail/eval/latest.json\";\n", "utf8");
-  await fs.writeFile(path.join(root, "src", "commands", "brain.ts"), "program.command(\"brain\");\n", "utf8");
-  await fs.writeFile(path.join(root, "src", "commands", "reverse.ts"), "program.command(\"reverse\");\n", "utf8");
   await fs.writeFile(path.join(root, "docs", "releases", "README.md"), "# Release Notes\n\nRelease notes live under docs/releases/.\n", "utf8");
   await fs.writeFile(path.join(root, "docs", "releases", "RELEASE_NOTES_v1.2.3.md"), "# Notes\n", "utf8");
   await fs.writeFile(path.join(root, "docs", "diagram-rail.md"), "# Diagram Rail\n\nNo full Mermaid parser is available yet.\n", "utf8");

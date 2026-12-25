@@ -98,16 +98,6 @@ Workflow evidence can include:
 - generated workflow state diagram;
 - release or policy diagram when present.
 
-## Project Brain Integration
-
-v0.8.0 Project Brain recognizes `docs/diagrams/` and `.spec.md` contracts as evidence sources.
-
-Brain stale checks can flag source drift where a claim points at a diagram or spec range. Reverse specs can also generate gaps when diagram docs exist without matching command or validation evidence.
-
-Diagram validation remains intentionally lightweight. SotuRail should not claim it is a full Mermaid parser.
-
-v0.8.1 stale repair plans may include relocated diagram/spec ranges when source text moves. They are guidance only; review the `.spec.md` contract and rerun diagram validation before trusting the updated claim.
-
 ## Example Diagram
 
 ```mermaid
