@@ -59,10 +59,22 @@ function shellQuoteIfNeeded(part: string): string {
   if (part && (SHELL_OPERATOR.test(part) || !/[\s"'`$&|;<>()^\\]/.test(part) || /^(["'])(?:(?!\1).)*\1$/s.test(part))) return part;
   if (process.platform !== "win32") return `"${part.replace(/(["\\$`])/g, "\\$1")}"`;
   if (part && !/[\s"&|<>()^]/.test(part)) return part;
-  const quoted = `"${part.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
+  const quoted = `"${escapeForWindowsArgv(part)}"`;
   // cmd.exe does not know \", so after one it would read an operator, or the next argument, as its own. A caret makes each one literal.
   const quotes = part.split('"').length - 1;
   return quotes % 2 === 1 || (quotes > 0 && /[&|<>()^]/.test(part)) ? quoted.replace(/["&|<>()^]/g, "^$&") : quoted;
+}
+
+/** Backslashes count only before a quote, or before the closing one that the caller adds: there, each is doubled. */
+function escapeForWindowsArgv(part: string): string {
+  let escaped = "";
+  let backslashes = 0;
+  for (const char of part) {
+    if (char === '"') escaped += `${"\\".repeat(backslashes)}\\"`;
+    else escaped += char;
+    backslashes = char === "\\" ? backslashes + 1 : 0;
+  }
+  return escaped + "\\".repeat(backslashes);
 }
 
 function normalizeEngine(value: ReducerEngine | undefined): ReducerEngine {
