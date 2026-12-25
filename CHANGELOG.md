@@ -25,6 +25,7 @@ Corrections to 1.8.0, found by reviewing it again; see `docs/releases/RELEASE_NO
 - Summaries recognize more failures: `PASSED: 10 FAILED: 2`, `Exit code: 1`, signals, core dumps, mismatches, severities and coverage thresholds.
 - `deps docs` reads requirements files in UTF-16, which Windows PowerShell writes, finds Python packages installed with `egg-info`, and names the real package of an npm alias.
 - `hooks uninstall` keeps Windows line endings.
+- `soturail run -- <program> <arguments>` passes each argument as it was given. One without spaces but with a character such as `(`, `&`, `;` or `"` was read by the shell: `node -e "f(x)"` failed on Linux and macOS, and `a&b` ran `b` as a second command.
 
 ## [1.8.0] - 2026-12-24
 

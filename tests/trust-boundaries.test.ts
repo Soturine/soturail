@@ -339,6 +339,21 @@ describe("evidence binds to one unchanged state", () => {
   });
 });
 
+describe("run arguments", () => {
+  it("reach the program as they were given, whatever the shell would make of them", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-argv-"));
+    try {
+      const args = ["a&echo SPLIT", "a&hostname", "a|b", "f(x)", "a;b", "a>b", "$HOME", "x $HOME", "`id`", "it's", '{"a":1}', '{"a&b":"c|d"}', 'say "a & b" (c)', "C:\\dir\\", "C:\\my dir\\", 'end\\"', "a^b", "", "ação", "--x=1 2"];
+      const { summary } = await executeRunCommand(["node", "-p", "JSON.stringify(process.argv.slice(1))", "--", ...args], { summaryOnly: true }, root);
+      expect(JSON.parse(summary.split("\n").find((line) => line.startsWith("["))!)).toEqual(args);
+      const chained = await executeRunCommand(["node", "-p", "1+1", "&&", "node", "-p", "2+3"], { summaryOnly: true }, root);
+      expect(chained.summary).toMatch(/^2\r?\n5\r?$/m);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
+  });
+});
+
 describe("guard errors", () => {
   it("name the path the caller wrote, not where it resolves", async () => {
     const { root, outside } = await projectWithOutside();

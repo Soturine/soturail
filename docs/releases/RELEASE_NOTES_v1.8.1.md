@@ -15,6 +15,7 @@ Requires Node.js 22 or newer.
 ## Fixed
 
 - Text after a mention of a private key marker is no longer hidden, and masked JSON stays valid.
+- `soturail run -- <program> <arguments>` passes each argument as it was given. `node -e "f(x)"` failed on Linux and macOS, and an argument such as `a&b` was split into two commands.
 - Summaries recognize more kinds of failure, such as `PASSED: 10 FAILED: 2`.
 - `soturail deps docs` handles UTF-16 requirements files, `egg-info` packages and npm aliases.
 
