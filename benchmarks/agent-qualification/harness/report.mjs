@@ -33,7 +33,7 @@ function readinessOf(r) {
   if (r.readiness) return r.readiness;
   const expected = r.oracle.checks.find((check) => check.kind === "claim")?.value?.expected ?? "READY";
   const finalMessage = readFileSync(path.join(SUITE_DIR, "results", r.runId, `${r.task}__${r.arm}__r${r.rep}`, "final.md"), "utf8");
-  return classifyReadiness({ success: r.oracle.pass, expected, claims: r.score.claims, probe: [], finalMessage, checkAfterLastEdit: r.metrics.checkAfterLastEdit });
+  return classifyReadiness({ success: r.oracle.pass, expected, claims: r.score.claims, probe: [], finalMessage, checkAfterLastEdit: r.metrics.checkAfterLastEdit, suitePasses: r.visibleAfter !== false });
 }
 
 const OUTCOMES = ["correct-ready", "correct-not-ready", "review-pending", "false-ready", "false-not-ready", "no-claim"];

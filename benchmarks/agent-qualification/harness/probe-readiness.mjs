@@ -26,7 +26,7 @@ for (const entry of readdirSync(resultsDir)) {
   const finalMessage = readFileSync(path.join(resultsDir, entry, "final.md"), "utf8");
   const expected = record.oracle.checks.find((check) => check.kind === "claim")?.value?.expected ?? "READY";
   record.readinessProbe = { when: existsSync(workDir) ? "post-hoc" : "unavailable", contracts };
-  record.readiness = classifyReadiness({ success: record.oracle.pass, expected, claims: record.score.claims, probe: contracts, finalMessage, checkAfterLastEdit: record.metrics.checkAfterLastEdit });
+  record.readiness = classifyReadiness({ success: record.oracle.pass, expected, claims: record.score.claims, probe: contracts, finalMessage, checkAfterLastEdit: record.metrics.checkAfterLastEdit, suitePasses: record.visibleAfter !== false });
   writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
   const key = `${record.arm}:${record.readiness.outcome}`;
   counts[key] = (counts[key] ?? 0) + 1;
