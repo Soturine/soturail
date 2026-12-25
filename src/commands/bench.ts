@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { promisify } from "node:util";
@@ -718,6 +719,22 @@ export async function runBenchmarks(options: BenchOptions = {}, root = process.c
     await writeBenchmarkFiles(root, engine, results);
     return results;
   }
+  // These cases write Skills, exports, workflows and memory, which must not stay in the project.
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "soturail-bench-"));
+  let stateful: BenchResult[];
+  try {
+    await ensureWorkspace(scratch);
+    stateful = [
+      await skillRailResult(scratch, "validation"),
+      await skillRailResult(scratch, "export"),
+      await hookExportResult(scratch),
+      await agentExportResult(scratch),
+      await workflowRailResult(scratch),
+      await memoryWorkflowResult(scratch)
+    ];
+  } finally {
+    await fs.rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
   const results = [
     await terminalResult(root, "npm_install_noisy", "npm-install-noisy.txt", "npm install", engine),
     await terminalResult(root, "npm_test_success", "npm-test-success.txt", "npm test", engine),
@@ -742,16 +759,11 @@ export async function runBenchmarks(options: BenchOptions = {}, root = process.c
     await rulesResult(root),
     await cacheStabilityResult(root),
     await nativeEngineResult(root),
-    await skillRailResult(root, "validation"),
-    await skillRailResult(root, "export"),
     await mcpResult(root, "manifest"),
     await mcpResult(root, "read"),
     await mcpResult(root, "smoke"),
     await contextPackResult(root),
-    await hookExportResult(root),
-    await agentExportResult(root),
-    await workflowRailResult(root),
-    await memoryWorkflowResult(root)
+    ...stateful
   ];
   await writeBenchmarkFiles(root, engine, results);
   await new MetricsStore(root).append({ type: "bench_run", details: { engine, results_count: results.length } });

@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Next major version. The [migration guide](docs/getting-started/migration-v2.md) lists what to use instead of each removed command.
+## [2.0.0] - 2026-12-25
+
+See `docs/releases/RELEASE_NOTES_v2.0.0.md`. The [migration guide](docs/getting-started/migration-v2.md) lists what to use instead of each removed command.
 
 ### Changed
 
@@ -19,6 +21,10 @@ Next major version. The [migration guide](docs/getting-started/migration-v2.md) 
 - `skills template`, `lint`, `eval`, `report`, `build`, `fold-in`, `pack` and `skills export --layout flat`. v1.5 packs are still read, and `skills migrate` still converts them.
 - The host ID `gemini-legacy`. Use `gemini`.
 - The `brain` fields of `status --json` and reports, and the MCP resources `soturail://brain/status` and `soturail://observability/timeline`.
+
+### Fixed
+
+- `bench run --engine` no longer leaves test memory, workflows and exports in your project.
 
 ## [1.9.0] - 2026-12-24
 

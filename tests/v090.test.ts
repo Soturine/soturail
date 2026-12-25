@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { runBenchmarks } from "../src/commands/bench.js";
 import { baselineSnapshot } from "../src/core/baseline-snapshot.js";
 import { compareBenchmarkRail, readBenchmarkRailReport, renderBenchmarkList, runBenchmarkRail } from "../src/core/benchmark-rail.js";
 import { buildWorkflowEvidence } from "../src/core/evidence-pack.js";
@@ -103,4 +104,16 @@ describe("v0.9.0 benchmark-gated native performance rails", () => {
     expect(evidence.content).toContain("native_candidate_report:");
     expect(evidence.content).toContain("baseline_report:");
   });
+
+  it("runs the engine benchmark twice without leaving Skills, workflows or memory in the project", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "soturail-bench-state-"));
+    for (let run = 0; run < 2; run++) {
+      const results = await runBenchmarks({ engine: "ts" }, root);
+      expect(results.filter((item) => ["skill_rail", "agent_integration", "workflow_rail", "memory_workflow"].includes(item.category) && !item.quality_passed)).toEqual([]);
+      expect(results.map((item) => item.case_id)).toEqual(expect.arrayContaining(["skill-validation", "skill-export-claude", "hook-export-claude", "agent-export-all", "workflow-rail-dry-run", "memory-approval-workflow"]));
+    }
+    await expect(access(path.join(root, ".agents"))).rejects.toThrow();
+    const memory = await readFile(path.join(root, ".soturail", "memory", "approved.jsonl"), "utf8").catch(() => "");
+    expect(memory).not.toContain("Benchmark");
+  }, 60_000);
 });
