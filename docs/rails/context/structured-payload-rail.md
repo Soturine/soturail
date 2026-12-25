@@ -221,7 +221,14 @@ The report includes:
 - compact/table suggestion for repetitive content;
 - warning that estimates are local and approximate.
 
-v0.5.2 should add quality fixtures that check whether important facts, paths, errors and security warnings survive formatting.
+## Lists of records as a table
+
+```bash
+soturail format table orders.json
+soturail format table response.json --key items
+```
+
+It prints the field names once and then one JSON array per record. Fields that only some records have go in a last object, so a missing field stays different from `null`. The command converts the table back and compares it before it prints, and refuses if a record would change. Known secret formats are masked first. The estimated tokens go to stderr. The saving comes from repeated field names: a list with few records or long texts gains little, and whether agents read tables as well as JSON was not measured.
 
 ## Relationship With Reducers
 

@@ -115,6 +115,12 @@ export const uses = {
     { scene: "contract", name: t("Holds “done” to what you agreed", "Cobra do “pronto” o que foi combinado"), text: t(
       "A contract lists the criteria of a change and the check that proves each one. An agent that only claims the check passed does not get a “ready”. Approvals that need a person are given in an interactive terminal.",
       "Um contrato lista os critérios de uma mudança e o teste que prova cada um. Um agente que só afirma que o teste passou não recebe um “pronto”. Aprovações que dependem de uma pessoa são dadas em um terminal interativo.") },
+    { scene: "questions", name: t("Keeps open questions open", "Não deixa pergunta sem resposta"), text: t(
+      "Start from a written spec and note what still needs an answer. The change is not ready while a question is open, and the answer stays recorded with its reason.",
+      "Comece por uma especificação escrita e anote o que ainda precisa de resposta. A mudança não fica pronta com uma pergunta aberta, e a resposta fica registrada com o motivo.") },
+    { scene: "outcomes", name: t("Shows how each change ended", "Mostra como cada mudança terminou"), text: t(
+      "Record whether a change was accepted, rejected, reverted or caused an incident. In time you see how often a “ready” held up.",
+      "Registre se uma mudança foi aceita, recusada, desfeita ou causou um incidente. Com o tempo, você vê quantas vezes um “pronto” se confirmou.") },
     { scene: "session", name: t("Picks up where the last session stopped", "Retoma de onde a última sessão parou"), text: t(
       "End a session with a short summary. The next one, in the same agent or another, starts from the handoff, the open changes and the checks that still hold.",
       "Encerre a sessão com um resumo curto. A próxima, no mesmo agente ou em outro, começa pela passagem de turno, pelas mudanças abertas e pelos testes que ainda valem.") },

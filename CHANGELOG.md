@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `contract create --spec <folder>` makes the contract from a written spec and binds the file, so a later change to the spec asks for a revision. `spec status` shows the contract of each spec.
+- `contract create` accepts several `--criterion`, `--check` and `--criterion-check`, and records decisions (`--decision`) and open questions (`--question`). A contract with an open question is not ready. `contract revise --answer` closes one.
+- `contract outcome` and `contract outcomes` record what happened after a verdict: accepted, rejected, reverted or incident. They never change a verdict.
+- `format table` prints a JSON list of records with the field names once. It checks that nothing was lost.
+- A version tag now asks for the npm publication by itself, and the owner approves it on GitHub.
+
+### Changed
+
+- `agents install` adds a marked block to `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` and leaves the rest of the file alone. Before, it replaced the whole file. `agents uninstall` removes the block and keeps later edits.
+- `context select` fills free places with files that the matched ones import. In the benchmark tasks with up to 9 files it now lists every file that the solution changes; before, it missed some. On 83 and 204 files the result is the same as before: 4 of 6 and 4 of 13.
+- commander 14, TypeScript 7 and Vitest 5.
+
+### Fixed
+
+- `contract revise` with new criteria no longer keeps the checks of criteria that are gone.
+
 ## [2.0.0] - 2026-12-25
 
 See `docs/releases/RELEASE_NOTES_v2.0.0.md`. The [migration guide](docs/getting-started/migration-v2.md) lists what to use instead of each removed command.

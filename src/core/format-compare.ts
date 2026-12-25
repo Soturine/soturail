@@ -30,7 +30,7 @@ export async function compareFormats(file: string, root = process.cwd()): Promis
     markdownTokens: estimateTokens(raw),
     jsonTokens: json ? estimateTokens(JSON.stringify(json)) : null,
     taggedTokens: estimateTokens(`<soturail_context source="${file}">\n${raw}\n</soturail_context>`),
-    compactSuggestion: maxKeyRepeats >= 4 || lineCount > 80 ? "consider compact table/TOON-like summary for repetitive records" : "markdown is probably adequate",
+    compactSuggestion: json && maxKeyRepeats >= 4 ? "consider a compact table: soturail format table <file> prints each field name once" : maxKeyRepeats >= 4 || lineCount > 80 ? "consider a compact summary for repetitive records" : "markdown is probably adequate",
     taggedSuggestion: raw.length > 4000 ? "tagged blocks may help boundary clarity" : "tagged blocks optional",
     warnings
   };

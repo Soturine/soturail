@@ -59,6 +59,19 @@ soturail contract verify .soturail/contracts/login-fix.json
 
 If the contract foundation changes, use `contract revise` instead of rewriting the original contract.
 
+Repeat `--criterion` and `--check` for more of them; the first `--criterion-check` proves the first criterion, and so on. For a change that starts with a written spec:
+
+```bash
+soturail spec new "Login limit"
+# write the need and the acceptance criteria in the spec.md that it created, then:
+soturail contract create login-limit --spec .soturail/specs/001-login-limit \
+  --question "Does the limit apply to the API?"
+soturail contract revise .soturail/contracts/login-limit.json --reason "owner answered" \
+  --answer "q1 :: Yes :: the API has the same risk"
+```
+
+An open question keeps the contract `not-ready`. After the change is delivered, `soturail contract outcome <file> --result accepted --by <name>` records how it ended, and `soturail contract outcomes` shows all of them.
+
 ## Human/manual attestations
 
 Human approval, independent review and manual criteria use interactive `contract attest` receipts. Caller assertion flags do not satisfy readiness by themselves.

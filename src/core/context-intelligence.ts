@@ -113,6 +113,10 @@ export async function selectContext(query: string, limit = 10, root = process.cw
       estimatedTokens: estimateTokens(record.text)
     };
   });
+  const matched = [...fileItems, ...memoryItems]
+    .filter((item) => item.score > 0)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, limit);
   const selection: ContextSelection = {
     schemaVersion: "soturail.context.selection.v1",
     id: makeRailId("ctx", query),
@@ -122,10 +126,7 @@ export async function selectContext(query: string, limit = 10, root = process.cw
     expert: declared.expert ?? fallback.expert,
     role: declared.role ?? fallback.role,
     routing: { authority: mixed ? "mixed" : expertAuthority, reason, expert: expertAuthority, role: roleAuthority },
-    items: [...fileItems, ...memoryItems]
-      .filter((item) => item.score > 0)
-      .sort((left, right) => right.score - left.score)
-      .slice(0, limit)
+    items: [...matched, ...await linkedFiles(matched, repo.files, limit - matched.length, root)]
   };
   await writeJson(path.join(paths.contextSelectionsDir, `${selection.id}.json`), selection);
   return selection;
@@ -346,20 +347,52 @@ async function rankFiles(files: RepoMapFile[], query: string, root: string): Pro
   for (const file of files) {
     const score = keywordScore(query, `${file.path} ${file.language} ${file.symbols.map((symbol) => symbol.name).join(" ")}`);
     if (score.score <= 0) continue;
-    const preview = await fs
-      .readFile(path.resolve(root, file.path), "utf8")
-      .then((raw) => summarizeText(redactSource(raw, file.path).text, 300))
-      .catch(() => `${file.language}, ${file.size_bytes} bytes`);
-    items.push({
-      kind: "file",
-      path: file.path,
-      score: score.score,
-      reason: score.reason,
-      summary: preview,
-      estimatedTokens: estimateTokens(preview)
-    });
+    items.push(await fileItem(file, score.score, score.reason, root));
   }
   return items;
+}
+
+async function fileItem(file: RepoMapFile, score: number, reason: string, root: string): Promise<ContextSelectionItem> {
+  const preview = await fs
+    .readFile(path.resolve(root, file.path), "utf8")
+    .then((raw) => summarizeText(redactSource(raw, file.path).text, 300))
+    .catch(() => `${file.language}, ${file.size_bytes} bytes`);
+  return { kind: "file", path: file.path, score, reason, summary: preview, estimatedTokens: estimateTokens(preview) };
+}
+
+/**
+ * Places that the words left empty go to files that the matched ones name, as in an import: the words of a
+ * symptom are often in the caller, not in the file with the cause. It compares names, whatever the language.
+ */
+async function linkedFiles(matched: ContextSelectionItem[], files: RepoMapFile[], places: number, root: string): Promise<ContextSelectionItem[]> {
+  const taken = new Set(matched.map((item) => item.path));
+  const found: ContextSelectionItem[] = [];
+  for (const source of matched) {
+    if (!source.path || found.length >= places) continue;
+    const text = await fs.readFile(path.resolve(root, source.path), "utf8").catch(() => "");
+    // "./merge.js", "../lib/merge", ".parse import": a name after a separator and before a space, a quote or the end.
+    const names = new Set([...text.matchAll(/[/.\\]([\p{L}\p{N}_-]+)(?:\.\w{1,5})?(?=["'`\s;)>]|$)/gmu)].map((match) => match[1]!.toLowerCase()));
+    const linked = files
+      .filter((file) => !taken.has(file.path) && names.has(moduleName(file.path)))
+      .sort((left, right) => sharedFolders(right.path, source.path!) - sharedFolders(left.path, source.path!));
+    for (const file of linked.slice(0, places - found.length)) {
+      taken.add(file.path);
+      found.push(await fileItem(file, 1, `named in ${source.path}`, root));
+    }
+  }
+  return found;
+}
+
+/** index.js and __init__.py are known by the name of their folder. */
+function moduleName(file: string): string {
+  const name = path.posix.basename(file).replace(/\.[^.]+$/, "").toLowerCase();
+  return /^(?:index|__init__|mod)$/.test(name) ? path.posix.basename(path.posix.dirname(file)).toLowerCase() : name;
+}
+
+function sharedFolders(left: string, right: string): number {
+  const other = right.split("/");
+  const different = left.split("/").findIndex((part, index) => part !== other[index]);
+  return different === -1 ? other.length : different;
 }
 
 async function driver(name: string, root: string, inputs: string[]): Promise<{ name: string; paths: string[]; estimatedTokens: number }> {

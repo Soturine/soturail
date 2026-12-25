@@ -76,7 +76,23 @@ export function captureScenes(repo) {
     const hook = spawn(root, process.execPath, [".claude/hooks/soturail.cjs", "pre"], event);
     if (hook.code !== 2) throw new Error(`The hook did not block git push --force (exit ${hook.code}).\n${hook.out}`);
 
+    const SPEC = ".soturail/specs/001-gift-cards";
+    step(["spec", "new", "Gift cards"]);
+    writeFileSync(path.join(root, SPEC, "spec.md"), [
+      "# Spec: Gift cards", "", "## User Need", "", "Pay with a gift card at checkout.", "",
+      "## Acceptance Criteria", "", "- The total never goes below zero (check: `npm test`)", ""
+    ].join("\n"));
+    const planned = step(["contract", "create", "gift-cards", "--spec", SPEC, "--question", "Can a card expire?"], { expect: "open question q1" });
+    step(["run", "--summary-only", "--", "npm", "test"]);
+    const open = step(["contract", "verify", ".soturail/contracts/gift-cards.json"], { code: 1, expect: "Question q1 is open", pick: verdict });
+    const answered = step(["contract", "revise", ".soturail/contracts/gift-cards.json", "--reason", "owner answered", "--answer", "q1 :: No :: the law forbids it"], { expect: "Contract revision 2" });
+    const settled = step(["contract", "verify", ".soturail/contracts/gift-cards.r2.json", "--receipt"], { expect: '"verdict": "ready"', pick: verdict });
+    const outcome = step(["contract", "outcome", ".soturail/contracts/gift-cards.r2.json", "--result", "accepted", "--by", "Ana"], { expect: "verdict ready" });
+    const outcomes = step(["contract", "outcomes"], { expect: "ready: 1 (accepted 1)" });
+
     return {
+      questions: [{ ...planned, out: planned.out.split("\n").filter((line) => !line.startsWith("baseline")).join("\n") }, open, { ...answered, out: answered.out.split("\n")[0] }, settled],
+      outcomes: [outcome, outcomes],
       freshness: [run, before, { edit: CART }, after],
       contract: [{ ...created, out: created.out.split("\n")[0] }, ready, { edit: CART }, asserted, receipts],
       read: [step(["read", "server.log", "--query", "payment declined"], {

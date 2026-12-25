@@ -41,9 +41,17 @@ Attestation receipts (`soturail.contract-attestation.v1`, `.soturail/receipts/`)
 
 Every verdict carries `details[]` with stable reason codes (`src/core/trust-decision.ts`).
 
+## Specs
+
+A spec is the prose of a change; the contract is what gets verified. `contract create <id> --spec <folder>` reads `spec.md`: the title, the text under `## User Need` and the list under `## Acceptance Criteria`. A criterion can name its check, as in ``- The fifth failure is refused (check: `npm test`)``. A spec that still has the text of the template is refused.
+
+The spec is bound by digest. When it changes, the contract reports `contract_source_changed`, and `contract revise <file> --reason <text> --spec <folder>` reads it again. `spec status` shows the contract of each spec. Specs without a contract work as before.
+
 ## Decision and clarification
 
-The future Decision Graph records facts, assumptions, material product choices, and unresolved blockers. Facts discoverable from code, configuration, history, or current artifacts should be resolved automatically. Only a product decision that changes scope or authority should interrupt the user.
+A contract keeps its decisions with their reasons (`--decision "decision :: why"`) and its open questions (`--question`). While a question is open the verdict is `not-ready` with the code `question_open`. `contract revise --answer "q1 :: decision :: why"` closes it and keeps the answer as a decision that names the question. Deleting the question from the file does not close it: that changes the foundation digest. An agent can write an answer too. When the answer must come from a person, add `--human-approval`.
+
+Facts discoverable from code, configuration, history, or current artifacts should be resolved automatically. Only a product decision that changes scope or authority should interrupt the user.
 
 ## Fidelity and anti-cheat
 
@@ -53,7 +61,9 @@ Generated content is not reviewed. Review is not deterministic verification. Pas
 
 Evidence is classified as verified, unverified, blocked, inferred, or stale. A workspace edit invalidates prior workspace-bound evidence. A run that passes while the workspace changes proves neither state and must be repeated.
 
-**Readiness receipts.** `contract verify --receipt` keeps the verdict, the contract revision, the workspace and the SHA-256 of every raw log it relied on. `contract receipts` re-checks each one: `current`, `stale` (workspace, revision or log availability changed), `altered` (receipt or log edited) or `unreadable`. A receipt is something to cite, never an input to readiness. Its checksum catches edits; anyone who can write `.soturail/` can recompute it. Observed outcomes are not recorded yet.
+**Readiness receipts.** `contract verify --receipt` keeps the verdict, the contract revision, the workspace and the SHA-256 of every raw log it relied on. `contract receipts` re-checks each one: `current`, `stale` (workspace, revision or log availability changed), `altered` (receipt or log edited) or `unreadable`. A receipt is something to cite, never an input to readiness. Its checksum catches edits; anyone who can write `.soturail/` can recompute it.
+
+**Outcomes.** `contract outcome <file> --result accepted|rejected|reverted|incident --by <name>` records what happened after the verdict, linked to the newest receipt of that revision, in `.soturail/outcomes/contract-outcomes.jsonl`. `contract outcomes` lists them and counts how the changes with each verdict ended. An outcome is a report by whoever writes it. It never affects readiness. Each record holds the checksum of the one before it, so an edit or a removal shows, with the same limit as receipts.
 
 ## Handoffs
 

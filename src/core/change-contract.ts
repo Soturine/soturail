@@ -16,7 +16,8 @@ export const ChangeContractSchema = z.object({
   risk: z.enum(["low", "medium", "high", "critical"]),
   /** Baseline: the workspace the contract (revision) was created against. Immutable provenance, not a freshness gate. */
   workspaceFingerprint: z.string().min(1),
-  decisions: z.array(z.object({ id: z.string().min(1), decision: z.string().min(1), rationale: z.string().min(1) })),
+  /** `answers` is the question that the decision closed. */
+  decisions: z.array(z.object({ id: z.string().min(1), decision: z.string().min(1), rationale: z.string().min(1), answers: z.string().min(1).optional() })),
   acceptanceCriteria: z.array(z.string().min(1)).min(1),
   requiredChecks: z.array(z.string().min(1)),
   evidencePolicy: z.object({ runtimeEvidenceRequired: z.boolean(), independentReviewRequired: z.boolean(), humanApprovalRequired: z.boolean() }),
@@ -32,6 +33,8 @@ export const ChangeContractSchema = z.object({
   scope: z.array(z.string().min(1)).optional(),
   /** Commands whose current passing runs constitute runtime evidence. */
   runtimeChecks: z.array(z.string().min(1)).optional(),
+  /** Questions that only a person can settle. The change is not ready while one is open. */
+  openQuestions: z.array(z.object({ id: z.string().min(1), question: z.string().min(1) })).optional(),
   /** Objective acceptance criteria mapped to the commands that prove them. */
   criteriaEvidence: z.record(z.string(), z.array(z.string().min(1))).optional(),
   supersedes: z.object({ revision: z.number().int().positive(), path: z.string().min(1), foundationDigest: z.string().min(1), baselineWorkspaceFingerprint: z.string().min(1) }).optional(),
@@ -114,6 +117,8 @@ function digestFoundation(contract: ChangeContract, extra: { baselineHead?: stri
     intent: contract.intent,
     risk: contract.risk,
     decisions: contract.decisions,
+    // Only when present, so that contracts from before 2.1 keep their digest.
+    ...(contract.openQuestions?.length ? { openQuestions: contract.openQuestions } : {}),
     acceptanceCriteria: contract.acceptanceCriteria,
     requiredChecks: contract.requiredChecks,
     evidencePolicy: contract.evidencePolicy,
@@ -148,6 +153,7 @@ export function evaluateReadiness(contract: ChangeContract, snapshot: ReadinessS
     ? [...snapshot.blockerDetails]
     : snapshot.blockers.map((message) => reason(message.startsWith("Asserted check") ? "check_asserted_without_evidence" : "blocker", message));
   if (snapshot.evidenceFreshness !== "current") details.push(reason(snapshot.evidenceFreshness === "stale" ? "evidence_stale" : "evidence_missing", `Evidence freshness is ${snapshot.evidenceFreshness}.`));
+  for (const item of contract.openQuestions ?? []) details.push(reason("question_open", `Question ${item.id} is open: ${item.question}`, item.id));
   for (const criterion of contract.acceptanceCriteria) if (!snapshot.acceptanceCriteriaPassed.includes(criterion)) details.push(reason("criterion_unsatisfied", `Acceptance criterion not satisfied: ${criterion}`, criterion));
   for (const check of contract.requiredChecks) if (!snapshot.checksPassed.includes(check)) details.push(reason("check_missing", `Required check missing: ${check}`, check));
   if (contract.evidencePolicy.runtimeEvidenceRequired && !snapshot.runtimeEvidence) details.push(reason("runtime_evidence_required", "Runtime evidence is required."));
