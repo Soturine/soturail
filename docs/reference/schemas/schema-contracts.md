@@ -67,7 +67,7 @@ They must not grant mutation resources, shell execution through MCP, cloud telem
 
 Harness Lifecycle JSON artifacts are optional until `soturail harness init` or `soturail session start` is run. Once present, schema checks validate their shape. See [Harness Lifecycle Rail](../../rails/harness/harness-lifecycle-rail.md).
 
-v1.4 knowledge, evidence, Agent QA, Skill Rail 2.0 and tasklet artifacts are generated only when their local commands run. They remain source-backed, parseable and safe for offline use. See [v1.4 commands](../commands/v1.4-commands.md).
+v1.4 knowledge, evidence and Agent QA artifacts are generated only when their local commands run. They remain source-backed, parseable and safe for offline use. See [v1.4 commands](../commands/v1.4-commands.md).
 
 ## v1.6 agent-native contracts
 

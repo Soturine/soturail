@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Next major version. The [migration guide](docs/getting-started/migration-v2.md) lists what to use instead of each removed command.
+## [2.0.0] - 2026-12-25
+
+See `docs/releases/RELEASE_NOTES_v2.0.0.md`. The [migration guide](docs/getting-started/migration-v2.md) lists what to use instead of each removed command.
 
 ### Changed
 

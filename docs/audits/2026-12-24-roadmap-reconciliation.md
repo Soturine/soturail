@@ -78,5 +78,5 @@ Totals: 23 implemented, 6 partial, 1 deferred, 3 removed, 1 partly removed and 8
 
 1. Done on 2026-12-25: v1.8.1 and v1.9.0 are published, and npm marks every version up to 1.8.0 as deprecated.
 2. Set up trusted publishing on npmjs.com.
-3. When to release 2.0 (the deprecated rails are already removed on `main`), and whether specs become part of Change Contracts.
+3. Whether specs become part of Change Contracts.
 4. Turn on Dependabot alerts for the repository.

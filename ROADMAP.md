@@ -27,14 +27,13 @@ Measured with an automatic check of the result ([October](docs/audits/v1.7.0-rea
 
 | Work | Start when |
 |---|---|
-| Release 2.0. The deprecated commands are already removed on `main` | The owner authorizes the tag and the npm version |
 | Decide whether specs join Change Contracts, and whether `agents install` adds a block instead of replacing the file | The owner decides |
 | Confirm the hook reminder and the MCP Skills extension in a real host | A person runs the host interactively |
 | Measure Codex again with the shorter instructions | Codex quota is available |
 | Outcome ledger: what happened after a verdict | Somebody needs the outcome, not only the verdict |
 | Migration of stored artifacts between versions | A stored format has to change in an incompatible way |
 
-## Removed for 2.0
+## Removed in 2.0
 
 `brain`, `obs`, `reverse` and `tasklet`, the v1.5 Skill authoring commands and the host ID `gemini-legacy`. On real projects they gave nothing that is not in the code or in another command. The [migration guide](docs/getting-started/migration-v2.md) says what to use instead.
 
