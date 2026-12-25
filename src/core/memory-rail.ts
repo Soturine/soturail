@@ -1,6 +1,9 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "./config.js";
+import { readApprovedMemory } from "./approved-memory.js";
+import { artifactStore } from "./artifact-store.js";
+import { firstOutdated } from "./file-freshness.js";
 import { getCurrentGitCommit, hashFile } from "./git.js";
 import { readProjectFile } from "./workspace-guard.js";
 import { keywordScore, makeRailId, normalizeWords, pathExists, sha256Text, summarizeText } from "./rail-utils.js";
@@ -18,12 +21,15 @@ export interface MemoryRailRecord {
   gitCommit: string | null;
   filePath?: string;
   fileHash?: string;
+  stale?: boolean;
 }
 
 export interface MemoryRecallMatch {
   record: MemoryRailRecord;
   score: number;
   reason: string;
+  /** Why the record may no longer be true; null when nothing says so. */
+  outdated: string | null;
 }
 
 export async function rememberMemory(
@@ -67,31 +73,35 @@ export async function captureMemoryFromFile(
 
   const paths = getWorkspacePaths(root);
   const updated = { ...record, filePath: relative, fileHash: digest };
-  const records = await readJsonl<MemoryRailRecord>(paths.memoryRecordsFile);
-  await fs.writeFile(
-    paths.memoryRecordsFile,
-    `${records.map((item) => JSON.stringify(item.id === record.id ? updated : item)).join("\n")}\n`,
-    "utf8"
-  );
+  await artifactStore.updateJsonl<MemoryRailRecord>(paths.memoryRecordsFile, (records) => records.map((item) => (item.id === record.id ? updated : item)));
   return updated;
 }
 
 export async function recallMemory(query: string, limit = 5, root = process.cwd()): Promise<MemoryRecallMatch[]> {
   const records = await allMemoryRecords(root);
   const queryWords = new Set(normalizeWords(query));
-  return records
+  const matches = records
     .map((record, index) => {
       const base = keywordScore(query, `${record.text} ${record.tags.join(" ")}`);
       const tagHits = record.tags.filter((tag) => queryWords.has(tag)).length;
       return {
         record,
-        score: base.score + tagHits * 4 + Math.max(0, 1 - index / Math.max(records.length, 1)),
+        // Being recent only decides between records that match.
+        score: base.score + tagHits * 4 > 0 ? base.score + tagHits * 4 + 1 - index / records.length : 0,
         reason: tagHits > 0 ? `${base.reason}; tag match: ${tagHits}` : base.reason
       };
     })
-    .filter((match) => match.score > 0)
-    .sort((left, right) => right.score - left.score || right.record.createdAt.localeCompare(left.record.createdAt))
+    .filter((match) => match.score > 0);
+  const checked = await Promise.all(matches.map(async (match) => ({ ...match, outdated: await outdatedReason(match.record, root) })));
+  return checked
+    .sort((left, right) => Number(left.outdated !== null) - Number(right.outdated !== null) || right.score - left.score || right.record.createdAt.localeCompare(left.record.createdAt))
     .slice(0, limit);
+}
+
+/** Why a record may no longer be true, or null. Only records linked to a file can be checked. */
+export async function outdatedReason(record: MemoryRailRecord, root = process.cwd()): Promise<string | null> {
+  const outdated = await firstOutdated(root, record.filePath && record.fileHash ? { [record.filePath]: record.fileHash } : undefined);
+  return outdated ? `${outdated.file} was ${outdated.state} after this was recorded` : record.stale ? "marked as stale" : null;
 }
 
 export async function consolidateMemory(root = process.cwd()): Promise<{ before: number; after: number; duplicatesRemoved: number; path: string }> {
@@ -147,6 +157,7 @@ export function renderRecall(matches: MemoryRecallMatch[]): string {
   for (const match of matches) {
     lines.push(
       `- ${match.record.id} [score ${match.score.toFixed(2)}]`,
+      ...(match.outdated ? [`  STALE: ${match.outdated}. Check it before you use it.`] : []),
       `  Text: ${match.record.text}`,
       `  Reason: ${match.reason}`,
       `  Source: ${match.record.source}`,
@@ -162,21 +173,37 @@ export function renderRecall(matches: MemoryRecallMatch[]): string {
 async function allMemoryRecords(root: string): Promise<MemoryRailRecord[]> {
   const paths = getWorkspacePaths(root);
   const records = await readJsonl<MemoryRailRecord>(paths.memoryRecordsFile);
-  const approved = await readJsonl<{ id?: string; created_at?: string; text?: string; source?: string }>(paths.memoryApprovedFile);
+  const approved = await readApprovedMemory(root, { includeStale: true });
   const upgraded = approved
     .filter((record) => typeof record.text === "string")
-    .map((record) => ({
-      schemaVersion: "soturail.memory.v1" as const,
-      id: record.id ?? makeRailId("mem", record.text ?? ""),
+    .map((record): MemoryRailRecord => ({
+      schemaVersion: "soturail.memory.v1",
+      id: record.id ?? makeRailId("mem", record.text),
       createdAt: record.created_at ?? new Date(0).toISOString(),
-      text: record.text ?? "",
+      text: record.text,
       source: record.source ?? "approved",
       tags: ["approved"],
       confidence: 0.75,
-      privacy: "local" as const,
-      gitCommit: null
+      privacy: "local",
+      gitCommit: null,
+      ...(record.stale ? { stale: true } : {})
     }));
-  return [...records, ...upgraded].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  // Written by "memory add". Lines that repeat an approval belong to the approved store.
+  const added = (await readJsonl<{ timestamp?: string; git_commit?: string | null; content?: string; scope?: string; file_hash?: string; approved?: boolean }>(paths.memoryFile))
+    .filter((record) => typeof record.content === "string" && record.approved !== true)
+    .map((record): MemoryRailRecord => ({
+      schemaVersion: "soturail.memory.v1",
+      id: `mem_${sha256Text(`${record.timestamp}:${record.content}`).slice(0, 12)}`,
+      createdAt: record.timestamp ?? new Date(0).toISOString(),
+      text: redactText(record.content!).text,
+      source: "manual",
+      tags: [],
+      confidence: 0.6,
+      privacy: "local",
+      gitCommit: record.git_commit ?? null,
+      ...(record.scope && record.file_hash ? { filePath: record.scope, fileHash: record.file_hash } : {})
+    }));
+  return [...records, ...upgraded, ...added].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 }
 
 function uniqueTags(tags: string[]): string[] {

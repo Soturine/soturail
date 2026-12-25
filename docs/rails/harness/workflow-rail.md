@@ -84,6 +84,17 @@ context
 agent-readiness
 ```
 
+Each one ends with a result:
+
+| Result | Meaning |
+|---|---|
+| `pass` | Only for `tests`: the recorded checks passed on the current files |
+| `fail` | `tests`: the last run of a recorded check failed. `security`: a changed file has a probable secret. The workflow becomes `blocked` |
+| `warn` | Harness failures are recorded |
+| `not_checked` | SotuRail has nothing to base a result on. A person or an agent has to look |
+
+Record checks with `soturail run -- <command>`.
+
 `workflow verify` aggregates safe local evidence. It does not publish, release, run destructive commands or invent pass/fail claims for checks that were not recorded.
 
 `workflow evidence <id>` writes a Markdown evidence pack under `.soturail/reports/`.
@@ -134,7 +145,7 @@ Native speedups are not claimed from workflow evidence alone. The evidence pack 
 
 ## Worktrees
 
-`soturail workflow start <id> --worktree --dry-run` prints a local worktree plan. If run without `--dry-run` inside a Git repository, SotuRail may create a local worktree under `.soturail/worktrees/<id>/`.
+`soturail workflow start <id> --worktree --dry-run` prints a local worktree plan. If run without `--dry-run` inside a Git repository, SotuRail creates a local worktree and the branch `soturail/<id>` under `.soturail/worktrees/<id>/`.
 
 Safety rules:
 

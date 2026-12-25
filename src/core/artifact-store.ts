@@ -49,6 +49,27 @@ export class ArtifactStore {
     }
   }
 
+  /** Read a file, change it and replace it while no other writer can. Null leaves it as it is. */
+  async updateText(filePath: string, change: (current: string | null) => string | null): Promise<void> {
+    await withFileLock(filePath, async () => {
+      const current = await fs.readFile(filePath, "utf8").catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      });
+      const next = change(current);
+      if (next !== null && next !== current) await atomicWrite(filePath, Buffer.from(next, "utf8"));
+    });
+  }
+
+  /** The same for a list of records. A corrupt file stays as it is: rewriting it would drop what follows the bad line. */
+  async updateJsonl<T>(filePath: string, change: (records: T[]) => T[]): Promise<void> {
+    await this.updateText(filePath, (current) => {
+      const { records, corruptLine } = parseJsonl<T>(current ?? "");
+      if (corruptLine !== undefined) throw new Error(`Corrupt JSONL at ${filePath}:${corruptLine}`);
+      return change(records).map((record) => `${JSON.stringify(record)}\n`).join("");
+    });
+  }
+
   async repairJsonl(filePath: string): Promise<JsonlReadResult<unknown>> {
     return withFileLock(filePath, async () => {
       const recoveredPartialTail = await recoverPartialJsonlTail(filePath);
@@ -72,7 +93,7 @@ async function atomicWrite(filePath: string, content: Buffer): Promise<void> {
     await handle.close();
   }
   try {
-    await fs.rename(temp, filePath);
+    await replaceFile(temp, filePath);
   } catch (error) {
     await fs.unlink(temp).catch(() => undefined);
     throw error;
@@ -83,6 +104,19 @@ async function atomicWrite(filePath: string, content: Buffer): Promise<void> {
       await directoryHandle.sync().catch(() => undefined);
     } finally {
       await directoryHandle.close();
+    }
+  }
+}
+
+/** On Windows the rename fails for a moment while another process replaces or reads the same file. */
+async function replaceFile(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fs.rename(from, to);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (process.platform !== "win32" || attempt >= 20 || (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5 * attempt));
     }
   }
 }

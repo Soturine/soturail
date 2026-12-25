@@ -51,7 +51,7 @@ export async function buildContextPack(
     ["Project Config", JSON.stringify(config, null, 2)],
     ["Repo Map Summary", await readOptional(path.join(paths.indexesDir, "repo-map.json"), "No repo map found. Run soturail index.")],
     ["Approved Rules", await readOptional(paths.rulesFile, "No approved rules found.")],
-    ["Approved Specs", await approvedSpecs(root)],
+    ["Specs (drafts and accepted; no approval is recorded)", await specTexts(root)],
     ["Approved Memory", await approvedMemory(root)],
     ["Skills Summary", await skillsSummary(root)],
     ["Workflow Summary", await workflowSummary(root)],
@@ -103,7 +103,7 @@ export async function contextDoctor(root = process.cwd()): Promise<string> {
 export function explainContextPacks(): string {
   return [
     "SotuRail context packs keep stable content before dynamic session data.",
-    "Order: static header -> governance -> config -> repo map -> approved rules -> approved specs -> approved memory -> skills -> workflows -> MCP resources -> dynamic footer.",
+    "Order: static header -> governance -> config -> repo map -> approved rules -> specs -> approved memory -> skills -> workflows -> MCP resources -> dynamic footer.",
     "Timestamps, raw_ids, recent command status and transient logs stay in the dynamic footer."
   ].join("\n") + "\n";
 }
@@ -118,7 +118,7 @@ async function governanceSummary(root: string): Promise<string> {
   return lines.join("\n\n") || "No governance files found.";
 }
 
-async function approvedSpecs(root: string): Promise<string> {
+async function specTexts(root: string): Promise<string> {
   const paths = getWorkspacePaths(root);
   const out: string[] = [];
   const entries = await fs.readdir(paths.specsDir).catch(() => []);
@@ -126,13 +126,13 @@ async function approvedSpecs(root: string): Promise<string> {
     const spec = await readOptional(path.join(paths.specsDir, entry, "spec.md"), "");
     if (spec) out.push(`### ${entry}\n\n${spec.slice(0, 4000)}`);
   }
-  return out.join("\n\n") || "No approved specs found.";
+  return out.join("\n\n") || "No specs found.";
 }
 
 async function approvedMemory(root: string): Promise<string> {
   const all = await readApprovedMemory(root, { includeStale: true });
   const current = all.filter((item) => item.stale !== true);
-  const staleNote = all.length > current.length ? `\n- ${all.length - current.length} stale approved memory entr${all.length - current.length === 1 ? "y" : "ies"} omitted; review with soturail memory review.` : "";
+  const staleNote = all.length > current.length ? `\n- ${all.length - current.length} stale approved memory entr${all.length - current.length === 1 ? "y" : "ies"} omitted; review with soturail memory list --approved.` : "";
   return current.length > 0
     ? `${current.map((item) => `- ${item.id}: ${item.text}`).join("\n")}${staleNote}`
     : `No approved memory found.${staleNote}`;

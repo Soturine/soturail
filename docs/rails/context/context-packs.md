@@ -45,7 +45,7 @@ Stable-cache order:
 3. Project config.
 4. Repo map summary.
 5. Approved rules.
-6. Approved specs.
+6. Specs. SotuRail records no approval for them, so the section says that they may be drafts.
 7. Approved memory.
 8. Skills summary.
 9. Workflow summary.

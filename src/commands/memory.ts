@@ -4,6 +4,8 @@ import path from "node:path";
 import type { Command } from "commander";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "../core/config.js";
 import { getCurrentGitCommit, hashFile } from "../core/git.js";
+import { artifactStore } from "../core/artifact-store.js";
+import { firstOutdated } from "../core/file-freshness.js";
 import { redactText } from "../core/report-redaction.js";
 import { WorkspaceGuard } from "../core/workspace-guard.js";
 import {
@@ -12,7 +14,8 @@ import {
   memoryRailDoctor,
   recallMemory,
   rememberMemory,
-  renderRecall
+  renderRecall,
+  type MemoryRailRecord
 } from "../core/memory-rail.js";
 
 export interface MemoryRecord {
@@ -35,7 +38,7 @@ export interface PendingMemoryRecord {
   text: string;
   source: "manual" | "agent" | "import";
   file_hashes?: Record<string, string>;
-  status: "pending" | "rejected";
+  status: "pending" | "approved" | "rejected";
 }
 
 export interface ApprovedMemoryRecord {
@@ -118,8 +121,7 @@ export async function proposeMemory(text: string, options: MemoryAddOptions = {}
 export async function approveMemory(id: string, root = process.cwd()): Promise<ApprovedMemoryRecord> {
   await ensureWorkspace(root);
   const paths = getWorkspacePaths(root);
-  const pending = await readJsonl<PendingMemoryRecord>(paths.memoryPendingFile);
-  const record = pending.find((item) => item.id === id && item.status === "pending");
+  const record = (await pendingRecords(root)).find((item) => item.id === id);
   if (!record) {
     throw new Error(`Pending memory ${id} not found.`);
   }
@@ -137,59 +139,48 @@ export async function approveMemory(id: string, root = process.cwd()): Promise<A
   }
   // approved.jsonl is the only approved-memory store; no mirror into the free-form log.
   await appendJsonl(paths.memoryApprovedFile, approved);
+  await setPendingStatus(id, "approved", root);
   return approved;
+}
+
+/** Proposals without a decision. Versions before 1.9 left an approved one marked as pending. */
+async function pendingRecords(root: string): Promise<PendingMemoryRecord[]> {
+  const paths = getWorkspacePaths(root);
+  const approved = new Set((await readJsonl<ApprovedMemoryRecord>(paths.memoryApprovedFile)).map((item) => item.id));
+  return (await readJsonl<PendingMemoryRecord>(paths.memoryPendingFile)).filter((item) => item.status === "pending" && !approved.has(item.id));
+}
+
+async function setPendingStatus(id: string, status: "approved" | "rejected", root: string): Promise<void> {
+  await artifactStore.updateJsonl<PendingMemoryRecord>(getWorkspacePaths(root).memoryPendingFile, (records) => records.map((item) => (item.id === id ? { ...item, status } : item)));
 }
 
 export async function rejectMemory(id: string, root = process.cwd()): Promise<string> {
   await ensureWorkspace(root);
-  const paths = getWorkspacePaths(root);
-  const pending = await readJsonl<PendingMemoryRecord>(paths.memoryPendingFile);
-  let found = false;
-  const next = pending.map((item) => {
-    if (item.id === id) {
-      found = true;
-      return { ...item, status: "rejected" as const };
-    }
-    return item;
-  });
-  await fs.writeFile(paths.memoryPendingFile, next.map((item) => JSON.stringify(item)).join("\n") + "\n", "utf8");
-  if (!found) {
-    throw new Error(`Pending memory ${id} not found.`);
-  }
+  if (!(await pendingRecords(root)).some((item) => item.id === id)) throw new Error(`Pending memory ${id} not found.`);
+  await setPendingStatus(id, "rejected", root);
   return `Rejected memory ${id}\n`;
 }
 
 export async function listMemory(kind: "pending" | "approved", root = process.cwd()): Promise<string> {
-  const paths = getWorkspacePaths(root);
   if (kind === "pending") {
-    const records = (await readJsonl<PendingMemoryRecord>(paths.memoryPendingFile)).filter((item) => item.status === "pending");
+    const records = await pendingRecords(root);
     return records.length > 0 ? redactText(`${records.map((item) => `${item.id} ${item.text}`).join("\n")}\n`).text : "No pending memory.\n";
   }
-  const records = await readJsonl<ApprovedMemoryRecord>(paths.memoryApprovedFile);
+  const records = await readApprovedMemory(root, { includeStale: true });
   return records.length > 0 ? redactText(`${records.map((item) => `${item.id}${item.stale ? " [stale]" : ""} ${item.text}`).join("\n")}\n`).text : "No approved memory.\n";
 }
 
 export async function pruneStaleMemory(root = process.cwd()): Promise<string> {
   const paths = getWorkspacePaths(root);
   const approved = await readJsonl<ApprovedMemoryRecord>(paths.memoryApprovedFile);
-  let staleCount = 0;
-  const next: ApprovedMemoryRecord[] = [];
+  const outdated = new Set<string>();
   for (const record of approved) {
-    let stale = false;
-    for (const [file, expected] of Object.entries(record.file_hashes ?? {})) {
-      const actual = await hashFile(path.resolve(root, file));
-      if (actual && actual !== expected) {
-        stale = true;
-      }
-    }
-    if (stale) {
-      staleCount += 1;
-      next.push({ ...record, stale: true });
-    } else {
-      next.push(record);
-    }
+    if (await firstOutdated(root, record.file_hashes)) outdated.add(record.id);
   }
-  await fs.writeFile(paths.memoryApprovedFile, next.map((item) => JSON.stringify(item)).join("\n") + (next.length > 0 ? "\n" : ""), "utf8");
+  const staleCount = outdated.size;
+  if (staleCount > 0) {
+    await artifactStore.updateJsonl<ApprovedMemoryRecord>(paths.memoryApprovedFile, (records) => records.map((item) => (outdated.has(item.id) ? { ...item, stale: true } : item)));
+  }
   return `Marked stale approved memory entries: ${staleCount}\n`;
 }
 
@@ -205,8 +196,9 @@ export async function searchMemory(term: string, root = process.cwd()): Promise<
   // Pre-v1.6 approval mirror lines are superseded by the canonical approved store.
   const logLines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0 && !isApprovalMirror(line));
   const approvedLines = (await readApprovedMemory(root, { includeStale: true })).map((record) => JSON.stringify({ ...record, content: `[approved] ${record.text}`, approved: true }));
+  const remembered = (await readJsonl<MemoryRailRecord>(paths.memoryRecordsFile)).map((record) => JSON.stringify(record));
   // Versions before 1.8.1 stored the text as it was typed.
-  return [...logLines, ...approvedLines].map((line) => redactText(line).text).filter((line) => line.toLowerCase().includes(needle));
+  return [...logLines, ...remembered, ...approvedLines].map((line) => redactText(line).text).filter((line) => line.toLowerCase().includes(needle));
 }
 
 function isApprovalMirror(line: string): boolean {
@@ -272,7 +264,7 @@ export function registerMemoryCommand(program: Command): void {
 
   memory
     .command("search")
-    .description("Search local memory JSONL records by string.")
+    .description("Search all local memory records by string.")
     .argument("<term>", "Search term")
     .action(async (term: string) => {
       const matches = await searchMemory(term);
@@ -297,7 +289,7 @@ export function registerMemoryCommand(program: Command): void {
     process.stdout.write(await listMemory(options.approved ? "approved" : "pending"));
   });
 
-  memory.command("prune").description("Mark approved memory stale when linked file hashes changed.").option("--stale", "Prune stale entries").action(async () => {
+  memory.command("prune").description("Mark approved memory stale when a linked file changed or was deleted.").option("--stale", "Prune stale entries").action(async () => {
     process.stdout.write(await pruneStaleMemory());
   });
 }

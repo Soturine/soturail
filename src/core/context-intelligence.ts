@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { ensureWorkspace, getWorkspacePaths, loadConfig, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import { scanRepository, type RepoMapFile } from "./file-scanner.js";
-import type { MemoryRailRecord } from "./memory-rail.js";
+import { outdatedReason, type MemoryRailRecord } from "./memory-rail.js";
 import { RawStore } from "./raw-store.js";
 import { keywordScore, makeRailId, summarizeText } from "./rail-utils.js";
 import { redactSource, redactText } from "./report-redaction.js";
@@ -100,7 +100,9 @@ export async function selectContext(query: string, limit = 10, root = process.cw
     ? `${declared.expert === undefined ? "role" : "expert"} declared by the agent; ${declared.expert === undefined ? "expert" : "role"} from ${fallback.reason}`
     : declared.expert === undefined ? fallback.reason : "declared by the agent";
   const fileItems = await rankFiles(repo.files, query, root);
-  const memoryItems = (await readJsonl<MemoryRailRecord>(paths.memoryRecordsFile)).map((record) => {
+  const memoryRecords = await readJsonl<MemoryRailRecord>(paths.memoryRecordsFile);
+  const outdated = await Promise.all(memoryRecords.map((record) => outdatedReason(record, root)));
+  const memoryItems = memoryRecords.filter((_, index) => outdated[index] === null).map((record) => {
     const score = keywordScore(query, `${record.text} ${record.tags.join(" ")}`);
     return {
       kind: "memory" as const,

@@ -1,7 +1,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { readApprovedMemory } from "./approved-memory.js";
 import { parseAgentId } from "./agent-registry.js";
-import { getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
+import { getWorkspacePaths, relativeToRoot, writeJson } from "./config.js";
 import { redactText } from "./report-redaction.js";
 import { SOTURAIL_VERSION } from "./version.js";
 import { getHostAdapter } from "./host-adapters.js";
@@ -72,7 +73,7 @@ export async function readMcpResource(uri: string, root = process.cwd()): Promis
     case "soturail://rules":
       return resource(uri, "text/yaml", stableFirstNotice + await readOptional(paths.rulesFile, "No rules found."));
     case "soturail://approved-memory": {
-      const approved = await readJsonl<unknown>(paths.memoryApprovedFile);
+      const approved = await readApprovedMemory(root);
       return resource(uri, "application/jsonl", stableFirstNotice + approved.map((item) => JSON.stringify(item)).join("\n"));
     }
     case "soturail://self-report":

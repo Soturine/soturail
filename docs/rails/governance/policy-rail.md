@@ -29,7 +29,7 @@ soturail policy approve <id>
 soturail policy reject <id>
 ```
 
-The v0.5.0 seed stores queue records in `.soturail/policy/queue.jsonl` and decisions in `.soturail/policy/decisions.jsonl`.
+The v0.5.0 seed stores queue records in `.soturail/policy/queue.jsonl` and decisions in `.soturail/policy/decisions.jsonl`. `policy queue` shows the items without a decision. A decision is final; queue the action again to decide it again.
 
 ## Example Rule Set
 

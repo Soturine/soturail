@@ -73,7 +73,7 @@ Matches:
   Confidence/privacy: medium / normal
 ```
 
-Recall output should explain why records were included or skipped.
+A record linked to a file (`capture --from-file`, `add --file`, `propose --file`) shows `STALE` when that file changed or was deleted after it was recorded. Stale records come last, and context packs, MCP and context selection leave them out. A record without a file cannot be checked.
 
 ## Practical Examples
 

@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
+import { artifactStore } from "../core/artifact-store.js";
 import { ensureWorkspace, getWorkspacePaths, relativeToRoot, writeFileIfMissing } from "../core/config.js";
 import { stableSlug } from "../core/rail-utils.js";
 import { WorkspaceGuard } from "../core/workspace-guard.js";
@@ -132,7 +133,9 @@ export function registerSpecCommand(program: Command): void {
   });
 
   spec.command("validate").description("Validate spec folders for required SDD sections.").argument("[spec-folder]", "Optional spec folder").action(async (folder?: string) => {
-    process.stdout.write(await validateSpecs(folder));
+    const output = await validateSpecs(folder);
+    process.stdout.write(output);
+    if (/^ {2}FAIL /m.test(output)) process.exitCode = 1;
   });
 
   const task = spec.command("task").description("Manage tasks in a spec folder.");
@@ -217,17 +220,15 @@ export async function listSpecTasks(specFolder: string, root = process.cwd()): P
 
 export async function markSpecTaskDone(specFolder: string, index: number, root = process.cwd()): Promise<string> {
   const tasksFile = await specPath(specFolder, root, "tasks.md");
-  const content = await fs.readFile(tasksFile, "utf8");
   let seen = 0;
-  const next = content.split(/\r?\n/).map((line) => {
-    if (/^- \[[ x]\]/i.test(line)) {
-      seen += 1;
-      if (seen === index) {
-        return line.replace(/^- \[[ x]\]/i, "- [x]");
-      }
-    }
-    return line;
-  }).join("\n");
-  await fs.writeFile(tasksFile, next, "utf8");
+  let marked = false;
+  await artifactStore.updateText(tasksFile, (content) => (content ?? "").split("\n").map((line) => {
+    if (!/^- \[[ x]\]/i.test(line)) return line;
+    seen += 1;
+    if (seen !== index) return line;
+    marked = true;
+    return line.replace(/^- \[[ x]\]/i, "- [x]");
+  }).join("\n"));
+  if (!marked) throw new Error(`Task ${index} not found. The list has ${seen} task(s); see soturail spec task list.`);
   return `Marked task ${index} done in ${path.normalize(specFolder).replace(/\\/g, "/")}\n`;
 }

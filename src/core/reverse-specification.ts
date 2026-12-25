@@ -3,7 +3,7 @@ import path from "node:path";
 import { appendNewRecords, ensureWorkspace, getWorkspacePaths, readJsonl, relativeToRoot, writeJson } from "./config.js";
 import type { BrainClaimKind, BrainClaimRecord, BrainGapRecord } from "./project-brain.js";
 import { initBrain } from "./project-brain.js";
-import { makeRailId, pathExists, sha256Text, summarizeText } from "./rail-utils.js";
+import { bestMatchingLine, stableRailId, sha256Text, summarizeText } from "./rail-utils.js";
 import { WorkspaceGuard } from "./workspace-guard.js";
 
 export interface ReverseScanReport {
@@ -138,35 +138,11 @@ export async function reverseGaps(root = process.cwd()): Promise<{ gaps: BrainGa
   for (const claim of claims.filter((item) => item.status === "verified" && item.validatedBy.length === 0).slice(0, 20)) {
     gaps.push({
       schemaVersion: "soturail.brain.gap.v1",
-      id: makeRailId("gap", `claim-without-test:${claim.id}`),
+      id: stableRailId("gap", `claim-without-test:${claim.id}`),
       gap: `Claim lacks deterministic validation reference: ${claim.claim}`,
       severity: "medium",
       needsHumanValidation: true,
       sourcePath: claim.sourcePath,
-      status: "open",
-      createdAt: now
-    });
-  }
-  if (!(await pathExists(path.join(root, "docs", "project-brain.md")))) {
-    gaps.push({
-      schemaVersion: "soturail.brain.gap.v1",
-      id: makeRailId("gap", "project-brain-doc-missing"),
-      gap: "Project Brain docs are missing.",
-      severity: "high",
-      needsHumanValidation: true,
-      sourcePath: "docs/rails/knowledge/project-brain.md",
-      status: "open",
-      createdAt: now
-    });
-  }
-  if (!(await pathExists(path.join(root, "src", "commands", "diagram.ts"))) && await pathExists(path.join(root, "docs", "diagram-rail.md"))) {
-    gaps.push({
-      schemaVersion: "soturail.brain.gap.v1",
-      id: makeRailId("gap", "diagram-doc-without-command"),
-      gap: "Diagram docs exist but diagram command was not found.",
-      severity: "medium",
-      needsHumanValidation: true,
-      sourcePath: "docs/rails/design/diagram-rail.md",
       status: "open",
       createdAt: now
     });
@@ -238,14 +214,12 @@ async function makeClaim(root: string, claim: string, kind: BrainClaimKind, sour
   const absolute = path.resolve(root, sourcePath);
   const raw = await fs.readFile(absolute, "utf8").catch(() => "");
   const lines = raw.split(/\r?\n/);
-  const firstWord = claim.split(/\s+/)[0] ?? "";
-  const index = lines.findIndex((line) => line.toLowerCase().includes(firstWord.toLowerCase()));
-  const startLine = index >= 0 ? index + 1 : 1;
+  const startLine = (bestMatchingLine(lines, claim) ?? 0) + 1;
   const endLine = Math.min(lines.length || 1, startLine + 2);
   const rangeText = raw ? lines.slice(startLine - 1, endLine).join("\n") : "";
   return {
     schemaVersion: "soturail.brain.claim.v1",
-    id: makeRailId("claim", `${claim}:${sourcePath}`),
+    id: stableRailId("claim", `${claim}:${sourcePath}`),
     claim,
     kind,
     status: raw ? "verified" : "unverified",

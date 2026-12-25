@@ -9,6 +9,7 @@ import {
   writeFileIfMissing,
   writeJson
 } from "./config.js";
+import { artifactStore } from "./artifact-store.js";
 import { makeRailId, pathExists } from "./rail-utils.js";
 import { gitChangedFiles } from "./git.js";
 
@@ -192,7 +193,6 @@ export async function addFeature(
   definitionOfDone: string[] = [],
   root = process.cwd()
 ): Promise<FeatureEntry> {
-  const list = await loadFeatureList(root);
   const now = new Date().toISOString();
   const feature: FeatureEntry = {
     id: makeRailId("feature", title),
@@ -203,41 +203,48 @@ export async function addFeature(
     created_at: now,
     updated_at: now
   };
-  list.features.push(feature);
-  await saveFeatureList(root, list);
+  await updateFeatureList(root, (list) => {
+    list.features.push(feature);
+    return feature;
+  });
   await appendProgress(root, `Feature added: ${feature.id} - ${feature.title}`);
   return feature;
 }
 
 export async function startFeature(id: string, root = process.cwd()): Promise<FeatureEntry> {
-  const list = await loadFeatureList(root);
-  if (list.active && list.active !== id) {
-    throw new Error(`Feature already active: ${list.active}. Mark it done before starting another feature.`);
-  }
-  const feature = requireFeature(list, id);
-  feature.status = "active";
-  feature.updated_at = new Date().toISOString();
-  list.active = feature.id;
-  await saveFeatureList(root, list);
+  const feature = await updateFeatureList(root, (list) => {
+    if (list.active && list.active !== id) {
+      throw new Error(`Feature already active: ${list.active}. Mark it done before starting another feature.`);
+    }
+    const entry = requireFeature(list, id);
+    entry.status = "active";
+    entry.updated_at = new Date().toISOString();
+    list.active = entry.id;
+    return entry;
+  });
   await appendProgress(root, `Feature started: ${feature.id} - ${feature.title}`);
   return feature;
 }
 
 export async function completeFeature(id: string, evidence: string[] = [], root = process.cwd()): Promise<FeatureEntry> {
-  const list = await loadFeatureList(root);
-  const feature = requireFeature(list, id);
-  feature.status = "done";
-  feature.updated_at = new Date().toISOString();
-  feature.evidence = [...new Set([...feature.evidence, ...evidence])];
-  if (list.active === feature.id) list.active = null;
-  await saveFeatureList(root, list);
+  const feature = await updateFeatureList(root, (list) => {
+    const entry = requireFeature(list, id);
+    entry.status = "done";
+    entry.updated_at = new Date().toISOString();
+    entry.evidence = [...new Set([...entry.evidence, ...evidence])];
+    if (list.active === entry.id) list.active = null;
+    return entry;
+  });
   await appendProgress(root, `Feature completed: ${feature.id} - ${feature.title}`);
   return feature;
 }
 
 export async function loadFeatureList(root = process.cwd()): Promise<FeatureList> {
   await initHarnessLifecycle(root);
-  const raw = await fs.readFile(getWorkspacePaths(root).featureListFile, "utf8");
+  return parseFeatureList(await fs.readFile(getWorkspacePaths(root).featureListFile, "utf8"));
+}
+
+function parseFeatureList(raw: string): FeatureList {
   const parsed = JSON.parse(raw) as Partial<FeatureList>;
   if (parsed.schemaVersion !== "soturail.feature-list.v1" || !Array.isArray(parsed.features)) {
     throw new Error("Invalid feature list. Expected schemaVersion soturail.feature-list.v1 and a features array.");
@@ -334,8 +341,16 @@ async function readSession(root: string): Promise<SessionRecord | null> {
   return JSON.parse(raw) as SessionRecord;
 }
 
-async function saveFeatureList(root: string, list: FeatureList): Promise<void> {
-  await writeJson(getWorkspacePaths(root).featureListFile, list);
+/** Two agents can change the list at the same time; each change starts from what is on disk at that moment. */
+async function updateFeatureList(root: string, change: (list: FeatureList) => FeatureEntry): Promise<FeatureEntry> {
+  await initHarnessLifecycle(root);
+  let changed: FeatureEntry | undefined;
+  await artifactStore.updateText(getWorkspacePaths(root).featureListFile, (raw) => {
+    const list = parseFeatureList(raw ?? "");
+    changed = change(list);
+    return `${JSON.stringify(list, null, 2)}\n`;
+  });
+  return changed!;
 }
 
 async function appendProgress(root: string, text: string): Promise<void> {

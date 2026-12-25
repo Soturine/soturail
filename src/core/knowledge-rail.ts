@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { ensureWorkspace, getWorkspacePaths, relativeToRoot, writeJson } from "./config.js";
-import { hashFile } from "./git.js";
+import { fileState } from "./file-freshness.js";
 import { normalizeWords, pathExists, sha256Text, stableSlug, summarizeText } from "./rail-utils.js";
 import { WorkspaceGuard } from "./workspace-guard.js";
 import { artifactStore } from "./artifact-store.js";
@@ -131,14 +131,11 @@ export async function verifyKnowledge(name: string, root = process.cwd()): Promi
   }
   const missingSources: string[] = [];
   const changedSources: string[] = [];
-  const workspace = await createWorkspaceFingerprint(root);
   for (const source of sourceMap?.sources ?? []) {
-    const current = await hashFile(path.resolve(root, source.path));
-    if (!current) missingSources.push(source.path);
-    else if (current !== source.hash) changedSources.push(source.path);
+    const state = await fileState(root, source.path, source.hash);
+    if (state === "deleted") missingSources.push(source.path);
+    else if (state === "changed") changedSources.push(source.path);
   }
-  const workspaceChanged = Boolean(metadata?.workspaceFingerprint && metadata.workspaceFingerprint !== workspace.fingerprint);
-  if (workspaceChanged) changedSources.push("<workspace-fingerprint>");
   const status = !metadata || missingArtifacts.length > 0 ? "unverified" : missingSources.length > 0 || changedSources.length > 0 ? "stale" : "verified";
   const report: KnowledgeVerifyReport = {
     schemaVersion: "soturail.knowledge.verify.v1",
@@ -264,7 +261,7 @@ function renderCheatsheet(sources: KnowledgeSource[]): string {
 }
 
 function firstMeaningfulText(text: string): string {
-  return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#") && !line.startsWith("```") && !line.startsWith("|"))[0] ?? "";
+  return text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#") && !line.startsWith("```") && !line.startsWith("|"))[0] ?? "";
 }
 
 function topicSlug(value: string): string {
