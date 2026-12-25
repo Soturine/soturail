@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-24
+
+Corrections to 1.8.0, found by reviewing it again; see `docs/releases/RELEASE_NOTES_v1.8.1.md`.
+
+### Security
+
+- Secrets that 1.7.1 masked were shown again by 1.8.0. The single redactor of 1.8.0 missed names that only end in `PASSWORD`, `TOKEN` or `SECRET` when they were not at the start of a line, such as `export DB_PASSWORD=...` or `clientSecret: ...`. They reached output, memory, evidence and MCP responses. Every output now has a test with such a value.
+- `soturail run` masks the output before it shortens it. A key or a token that the summary cut in two was no longer recognized, and a part of it was shown.
+- `soturail read` and `soturail format` also mask variables that a script exports and unquoted values in `.env`, YAML, TOML, INI and similar files.
+- The Claude Code guard hook refuses `/bin/rm -rf`, `env rm -rf`, `xargs rm -rf`, `find -exec rm -rf`, `then rm -rf` and other forms that passed. It no longer refuses a search for the text, such as `grep 'git push'`.
+- Commands that install or remove files also refuse a link to a file that does not exist yet, a backup name that is a link, and a linked `.claude/hooks` directory. The first two could create a file outside the project; the last could delete one.
+
+### Fixed
+
+- A line that only mentions `-----BEGIN PRIVATE KEY-----` no longer hides all the text after it.
+- Masking a value in JSON keeps the JSON valid.
+- Summaries recognize more failures: `PASSED: 10 FAILED: 2`, `Exit code: 1`, signals, core dumps, mismatches, severities and coverage thresholds.
+- `deps docs` reads requirements files in UTF-16, which Windows PowerShell writes, finds Python packages installed with `egg-info`, and names the real package of an npm alias.
+- `hooks uninstall` keeps Windows line endings.
+
 ## [1.8.0] - 2026-12-24
 
 Safer output and installs; see `docs/releases/RELEASE_NOTES_v1.8.0.md`.
