@@ -29,15 +29,10 @@ async function isExecutable(filePath: string): Promise<boolean> {
   }
 }
 
+/** Reads PATH itself: starting `where` cost up to 0.2 s on each `soturail run`, and it also finds programs in the current directory. */
 async function pathLookup(): Promise<string | null> {
-  const command = process.platform === "win32" ? "where" : "which";
-  try {
-    const { stdout } = await execFileAsync(command, ["soturail-native"], { windowsHide: true, timeout: 3000 });
-    const first = stdout.split(/\r?\n/).find((line) => line.trim().length > 0);
-    return first?.trim() ?? null;
-  } catch {
-    return null;
-  }
+  const dirs = (process.env.PATH ?? "").split(path.delimiter).map((dir) => dir.replace(/^"|"$/g, "")).filter((dir) => path.isAbsolute(dir));
+  return firstExisting([...new Set(dirs)].map((dir) => path.join(dir, executableName())));
 }
 
 export async function detectNativeEngine(root = process.cwd()): Promise<NativeEngineInfo> {

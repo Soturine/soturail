@@ -11,7 +11,6 @@ import { validateCommand } from "../core/safety-policy.js";
 import { estimateTokens } from "../core/token-estimator.js";
 import { detectNativeEngine, runWithNative, type ReducerEngine } from "../core/native-engine.js";
 import { compressOutputWithEngine } from "../compressors/index.js";
-import { cleanRunWorkspaces, createRunWorkspace, showRunWorkspace } from "../core/run-workspace.js";
 import { createWorkspaceFingerprint } from "../core/workspace-fingerprint.js";
 import { redactText } from "../core/report-redaction.js";
 
@@ -333,6 +332,9 @@ async function closeLogStream(stream: Writable): Promise<void> {
   await new Promise<void>((resolve) => stream.end(resolve));
 }
 
+/** Only `run workspace` needs it, and it loads the MCP manifest. */
+const runWorkspaces = () => import("../core/run-workspace.js");
+
 export function registerRunCommand(program: Command): void {
   const run = program
     .command("run")
@@ -349,14 +351,14 @@ export function registerRunCommand(program: Command): void {
 
   const workspace = run.command("workspace").description("Manage per-run local workspace evidence.");
   workspace.command("new").description("Create a per-run local workspace.").argument("<title>", "Task title").option("--workflow <id>", "Workflow id").option("--target-agent <agent>", "Target agent", "generic").option("--role <role>", "Role pack name", "executor").action(async (title: string, options: { workflow?: string; targetAgent: string; role: string }) => {
-    const result = await createRunWorkspace(title, options);
+    const result = await (await runWorkspaces()).createRunWorkspace(title, options);
     process.stdout.write(`Run workspace created: ${result.record.runId}\npath: ${result.path}\n`);
   });
   workspace.command("show").description("Show a run workspace.").argument("<run-id>", "Run id").action(async (runId: string) => {
-    process.stdout.write(await showRunWorkspace(runId));
+    process.stdout.write(await (await runWorkspaces()).showRunWorkspace(runId));
   });
   workspace.command("clean").description("Preview run workspace cleanup by TTL.").option("--ttl <duration>", "TTL such as 7d", "7d").option("--dry-run", "Preview only", true).action(async (options: { ttl: string; dryRun?: boolean }) => {
-    process.stdout.write(await cleanRunWorkspaces(options));
+    process.stdout.write(await (await runWorkspaces()).cleanRunWorkspaces(options));
   });
 
   run.action(async (commandParts: string[] = [], options: RunCliOptions) => {

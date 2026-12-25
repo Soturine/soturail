@@ -11,7 +11,7 @@ export const DEPRECATED_COMMANDS: Record<string, string> = {
 export function markDeprecatedCommands(program: Command): void {
   for (const [name, replacement] of Object.entries(DEPRECATED_COMMANDS)) {
     const command = program.commands.find((item) => item.name() === name);
-    if (!command) throw new Error(`Unknown deprecated command: ${name}`);
+    if (!command) continue;
     command.description(`${command.description()} (deprecated)`);
     // stderr, so that scripts that read the output keep working.
     command.hook("preAction", () => {
