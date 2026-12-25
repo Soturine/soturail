@@ -94,6 +94,9 @@ export async function resolveDependencyDocs(name: string, root = process.cwd(), 
   const installed = text(manifest?.version);
   if (!manifest && !notes.some((note) => note.includes("link to a location"))) notes.push("Not installed. Install the project's dependencies, or run from the workspace package that owns them.");
   const types = manifest ? typesEntry(manifest) : null;
+  const ownName = text(manifest?.name);
+  const publishedName = ownName && PACKAGE_NAME.test(ownName) ? ownName : name;
+  if (publishedName !== name) notes.push(`Installed under an alias: the package is ${publishedName}.`);
   const { documents, omitted } = manifest ? await collectDocuments(guard, directory, prefix, types) : { documents: [], omitted: 0 };
   if (manifest && !types) notes.push(`The package declares no type entry. Types may sit next to its JavaScript entry, or in @types/${name.replace(/^@/, "").replace("/", "__")}, which has its own version.`);
   return report({
@@ -105,7 +108,8 @@ export async function resolveDependencyDocs(name: string, root = process.cwd(), 
     upstream: {
       repository: publicUrl(typeof manifest?.repository === "object" ? (manifest.repository as { url?: unknown } | null)?.url : manifest?.repository),
       homepage: publicUrl(manifest?.homepage),
-      registry: installed ? `https://www.npmjs.com/package/${name}/v/${encodeURIComponent(installed)}` : null,
+      // An alias ("a": "npm:b@1") is installed under another name.
+      registry: installed ? `https://www.npmjs.com/package/${publishedName}/v/${encodeURIComponent(installed)}` : null,
       license: text(manifest?.license)
     },
     notes

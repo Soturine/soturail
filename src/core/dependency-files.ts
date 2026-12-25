@@ -47,7 +47,13 @@ export function safeRange(range: string): string {
 
 export async function readText(guard: WorkspaceGuard, file: string): Promise<string | null> {
   const absolute = await guard.assertAllowedRead(file).catch(() => null);
-  return absolute ? fs.readFile(absolute, "utf8").then((raw) => raw.replace(/^\uFEFF/, ""), () => null) : null;
+  return absolute ? fs.readFile(absolute).then(decode, () => null) : null;
+}
+
+/** UTF-8 unless the file says otherwise. `pip freeze > requirements.txt` in Windows PowerShell writes UTF-16. */
+function decode(bytes: Buffer): string {
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+  return new TextDecoder(encoding).decode(bytes);
 }
 
 export function text(value: unknown): string | null {

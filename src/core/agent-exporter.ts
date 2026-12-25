@@ -135,9 +135,10 @@ export async function uninstallAgent(agentValue: string, options: { dryRun?: boo
       const backup = `${filePath}.soturail.bak`;
       const relative = relativeToRoot(root, filePath);
       await assertStaysInProject(filePath, root);
+      await assertStaysInProject(backup, root);
       if (await pathExists(backup)) {
         // The installed file may have been edited since. Restoring must not lose that.
-        const edited = await unsavedCopy(filePath, target.content);
+        const edited = await unsavedCopy(filePath, target.content, root);
         if (edited) lines.push(`${options.dryRun ? "Would keep" : "Kept"} the current ${relative} as ${path.basename(edited)}`);
         lines.push(`${options.dryRun ? "Would restore" : "Restored"} ${relative} from ${relative}.soturail.bak`);
         if (!options.dryRun) {
@@ -727,7 +728,7 @@ function deepAgentFiles(agent: "deepagents" | "deepagents-js", contextPayload: s
  * is never lost. Null when there is nothing to save: no file, the content SotuRail writes, or content
  * that a backup already has.
  */
-async function unsavedCopy(filePath: string, generated: string): Promise<string | null> {
+async function unsavedCopy(filePath: string, generated: string, root: string): Promise<string | null> {
   const current = await fs.readFile(filePath, "utf8").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
     throw error;
@@ -735,6 +736,7 @@ async function unsavedCopy(filePath: string, generated: string): Promise<string 
   if (current === null || current === generated) return null;
   for (let index = 1; ; index += 1) {
     const candidate = `${filePath}.soturail.bak${index === 1 ? "" : `.${index}`}`;
+    await assertStaysInProject(candidate, root);
     if (!await pathExists(candidate)) return candidate;
     if (await fs.readFile(candidate, "utf8") === current) return null;
   }
@@ -749,7 +751,7 @@ async function writePlannedFile(
   const relative = relativeToRoot(root, filePath).replace(/\\/g, "/");
   await assertStaysInProject(filePath, root);
   const lines = [`${options.dryRun ? "Would write" : "Write"} ${relative}`];
-  const backup = options.backup ? await unsavedCopy(filePath, content) : null;
+  const backup = options.backup ? await unsavedCopy(filePath, content, root) : null;
   if (backup) {
     lines.push(`${options.dryRun ? "Would create" : "Create"} backup ${path.posix.join(path.posix.dirname(relative), path.basename(backup))}`);
   } else if (options.backup) {

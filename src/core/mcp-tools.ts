@@ -83,7 +83,7 @@ export async function callMcpTool(name: string, args: Record<string, unknown> = 
       const parsed = FormatInput.parse(args);
       if (parsed.text === undefined && parsed.file === undefined) throw new Error("soturail.format requires text or file.");
       const text = parsed.text ?? await fs.readFile(await new WorkspaceGuard(root).assertAllowedRead(parsed.file ?? ""), "utf8");
-      return reduceAgentResponse(redactSource(text).text, parsed.mode ?? "concise").output;
+      return reduceAgentResponse(redactSource(text, parsed.file).text, parsed.mode ?? "concise").output;
     }
     case "soturail.rules.check":
       EmptyInput.parse(args);

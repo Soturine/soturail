@@ -18,7 +18,7 @@ export async function formatFile(file: string, options: FormatOptions = {}, root
   if (!isResponseMode(modeCandidate)) {
     throw new Error(`Unknown response compression mode "${modeCandidate}".`);
   }
-  const input = redactSource((await readProjectFile(file, root)).content.toString("utf8")).text;
+  const input = redactSource((await readProjectFile(file, root)).content.toString("utf8"), file).text;
   const result = reduceAgentResponse(input, modeCandidate as ResponseMode);
   await new MetricsStore(root).append({
     type: "response_format",

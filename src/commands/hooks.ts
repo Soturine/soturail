@@ -83,6 +83,7 @@ async function writeWithBackup(filePath: string, content: string, root: string, 
   const existing = await readOptional(filePath);
   if (existing === content) return [`Unchanged ${relative}`];
   const backup = `${filePath}.soturail.bak`;
+  await assertStaysInProject(backup, root);
   const needsBackup = existing !== null && await readOptional(backup) === null;
   if (!dryRun) {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
@@ -172,6 +173,7 @@ async function removeFiles(files: string[], root: string, dryRun: boolean): Prom
   const lines: string[] = [];
   for (const file of files) {
     const absolute = path.resolve(root, file);
+    await assertStaysInProject(absolute, root);
     if (!(await readOptional(absolute))?.includes("SotuRail")) continue;
     if (!dryRun) await fs.rm(absolute);
     lines.push(`${dryRun ? "Would remove" : "Removed"} ${file}`);
@@ -270,9 +272,10 @@ export async function uninstallHooks(hostValue: string, root = process.cwd(), op
     // Take out exactly the block that was added. Restoring the backup would undo later edits by the user.
     const block = `${BLOCK_MARKER}\n${target.content.trimEnd()}`;
     const text = existing?.replace(/\r\n/g, "\n");
+    const crlf = existing?.includes("\r\n") === true;
     if (text?.includes(block)) {
       const rest = text.replace(block, "").trimEnd();
-      if (!dryRun) await (rest ? fs.writeFile(absolute, `${rest}\n`, "utf8") : fs.rm(absolute));
+      if (!dryRun) await (rest ? fs.writeFile(absolute, crlf ? `${rest}\n`.replace(/\n/g, "\r\n") : `${rest}\n`, "utf8") : fs.rm(absolute));
       removed.push(`${dryRun ? "Would remove" : "Removed"} the SotuRail block from ${target.file}`);
     } else if (text?.includes(BLOCK_MARKER)) {
       removed.push(`The SotuRail block in ${target.file} was edited; remove it by hand`);

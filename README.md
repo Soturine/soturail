@@ -194,7 +194,7 @@ SotuRail is a **guardrail, not a sandbox**. It confines caller-controlled paths 
 
 - **Start:** [Quickstart](docs/getting-started/quickstart.md) · [Usage](docs/getting-started/usage.md) · [First Real Workflow](docs/getting-started/first-real-workflow.md) · [Português](docs/pt-BR/)
 - **Concepts:** [Verified Control Plane](docs/architecture/verified-control-plane.md) · [Skills](docs/rails/skills/skill-rail.md) · [Providers](docs/architecture/provider-architecture.md)
-- **Project:** [All docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [v1.8 Release Notes](docs/releases/RELEASE_NOTES_v1.8.0.md)
+- **Project:** [All docs](docs/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [v1.8 Release Notes](docs/releases/RELEASE_NOTES_v1.8.1.md)
 
 v1.x keeps the earlier public commands where a minor release cannot safely remove them. See the [migration guide](docs/getting-started/migration-v1.6.md).
 

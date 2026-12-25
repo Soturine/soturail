@@ -38,19 +38,20 @@ export async function lookUpPythonPackage(name: string, guard: WorkspaceGuard, d
   const matches: Array<{ site: string; info: string }> = [];
   for (const site of environments) {
     for (const entry of await listDirectory(guard, site)) {
-      const dist = /^(.+?)-[^-]+\.dist-info$/i.exec(entry);
+      const dist = /^(.+?)-[^-]+(?:-py[\d.]+)?\.(?:dist|egg)-info$/i.exec(entry);
       if (dist?.[1] && normalizeName(dist[1]) === wanted) matches.push({ site, info: `${site}/${entry}` });
     }
   }
   const found = matches[0];
   if (matches.length > 1) notes.push(`${matches.length} installed copies found; the first one is reported.`);
-  const raw = found ? await readText(guard, `${found.info}/METADATA`) : null;
+  const metadataFile = found?.info.endsWith(".egg-info") ? "PKG-INFO" : "METADATA";
+  const raw = found ? await readText(guard, `${found.info}/${metadataFile}`) : null;
   const metadata = raw === null ? null : parseMetadata(raw);
   const installed = metadata?.fields.get("version")?.[0] ?? null;
-  if (!installed && environments.length) notes.push(found ? "The installed package has no readable METADATA." : "Not installed in the project's virtual environment.");
-  if (metadata && !metadata.hasDescription) notes.push("The package ships no README in its METADATA.");
+  if (!installed && environments.length) notes.push(found ? "The installed package has no readable metadata." : "Not installed in the project's virtual environment.");
+  if (metadata && !metadata.hasDescription) notes.push("The package ships no README in its metadata.");
 
-  const { documents, omitted } = found && metadata ? await describeDocuments(guard, prefix, await documentsOf(guard, found, metadata.hasDescription)) : { documents: [], omitted: 0 };
+  const { documents, omitted } = found && metadata ? await describeDocuments(guard, prefix, await documentsOf(guard, found, metadata.hasDescription ? metadataFile : null)) : { documents: [], omitted: 0 };
   const urls = new Map((metadata?.fields.get("project-url") ?? []).map((line) => {
     const comma = line.indexOf(",");
     return [line.slice(0, comma).trim().toLowerCase(), line.slice(comma + 1).trim()] as const;
@@ -89,8 +90,8 @@ async function sitePackages(guard: WorkspaceGuard, directories: string[]): Promi
 }
 
 /** METADATA holds the README after its headers. Stubs, or the source of a typed package, are the types. */
-async function documentsOf(guard: WorkspaceGuard, found: { site: string; info: string }, hasDescription: boolean): Promise<Array<{ file: string; kind: DependencyDocument["kind"] }>> {
-  const documents: Array<{ file: string; kind: DependencyDocument["kind"] }> = hasDescription ? [{ file: `${found.info}/METADATA`, kind: "readme" }] : [];
+async function documentsOf(guard: WorkspaceGuard, found: { site: string; info: string }, readme: string | null): Promise<Array<{ file: string; kind: DependencyDocument["kind"] }>> {
+  const documents: Array<{ file: string; kind: DependencyDocument["kind"] }> = readme ? [{ file: `${found.info}/${readme}`, kind: "readme" }] : [];
   const files = new Set((await readText(guard, `${found.info}/RECORD`) ?? "").split(/\r?\n/).map((line) => line.replace(/^"?(.*?)"?(?:,[^,]*){2}$/, "$1")));
   for (const file of files) {
     const module = /^([^/_][^/]*)\/__init__\.pyi?$/.exec(file)?.[1];

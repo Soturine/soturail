@@ -49,14 +49,21 @@ function commandFromParts(parts: string[]): string {
   return parts.map(shellQuoteIfNeeded).join(" ").trim();
 }
 
+/** An operator given as its own argument is meant for the shell: run npm test "&&" npm run build. */
+const SHELL_OPERATOR = /^(?:&&|\|\||[|;&<]|\d?>>?(?:&\d)?)$/;
+
+/**
+ * An argument must reach the program as it was given. Without quotes, "a&b" becomes two commands and "f(x)" a
+ * syntax error. Wildcards stay unquoted, as before, so that the shell can expand them.
+ */
 function shellQuoteIfNeeded(part: string): string {
-  if (!/\s/.test(part)) {
-    return part;
-  }
-  if ((part.startsWith("\"") && part.endsWith("\"")) || (part.startsWith("'") && part.endsWith("'"))) {
-    return part;
-  }
-  return `"${part.replace(/(["\\$`])/g, "\\$1")}"`;
+  if (part && (SHELL_OPERATOR.test(part) || !/[\s"'`$&|;<>()^\\]/.test(part) || /^(["'])(?:(?!\1).)*\1$/s.test(part))) return part;
+  if (process.platform !== "win32") return `"${part.replace(/(["\\$`])/g, "\\$1")}"`;
+  if (part && !/[\s"&|<>()^]/.test(part)) return part;
+  const quoted = `"${part.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
+  // cmd.exe does not know \", so after one it would read an operator, or the next argument, as its own. A caret makes each one literal.
+  const quotes = part.split('"').length - 1;
+  return quotes % 2 === 1 || (quotes > 0 && /[&|<>()^]/.test(part)) ? quoted.replace(/["&|<>()^]/g, "^$&") : quoted;
 }
 
 function normalizeEngine(value: ReducerEngine | undefined): ReducerEngine {
@@ -127,7 +134,8 @@ export async function executeRunCommand(
         similarMode
       })
     : null;
-  const reducibleText = blockDedupe?.output ?? result.rawText;
+  // Before anything is cut: a rule needs the name, prefix or marker that comes before the secret.
+  const masked = redactText(blockDedupe?.output ?? result.rawText);
   const compression = previous
     ? {
         compressor: "dedupe",
@@ -135,12 +143,12 @@ export async function executeRunCommand(
         compressed_tokens_estimated: estimateTokens(`Output identical to previous raw_id ${previous.raw_id}.`),
         engine: "ts" as const
       }
-    : await compressOutputWithEngine(command, reducibleText, log.rawId, nativeInfo.available ? requestedEngine : "ts", root);
-  // The summary is what reaches the agent's context; the raw log stays local.
+    : await compressOutputWithEngine(command, masked.text, log.rawId, nativeInfo.available ? requestedEngine : "ts", root);
+  // Again, because the summary can also quote stored text. It is what reaches the agent's context; the raw log stays local.
   compression.summary = redactText(compression.summary).text;
   const fingerprint = await createWorkspaceFingerprint(root);
   const workspaceMoved = before.fingerprint !== fingerprint.fingerprint;
-  const probableSecrets = redactText(result.rawText).redactions.length > 0;
+  const probableSecrets = (blockDedupe ? redactText(result.rawText) : masked).redactions.length > 0;
   const expiresAt = new Date(new Date(log.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
   const record: RawRunRecord = {
     raw_id: log.rawId,

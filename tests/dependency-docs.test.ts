@@ -32,6 +32,13 @@ describe("dependency docs", () => {
     expect((await resolveDependencyDocs("lib", aligned, { version: "3.0.0" })).version).toMatchObject({ state: "mismatch", requested: "3.0.0", installed: "2.1.0" });
   });
 
+  it("names the real package of an alias", async () => {
+    const root = await project({ installed: "2.1.0", manifest: { name: "@acme/real" }, range: "npm:@acme/real@^2.0.0" });
+    const result = await resolveDependencyDocs("lib", root);
+    expect(result.upstream.registry).toBe("https://www.npmjs.com/package/@acme/real/v/2.1.0");
+    expect(result.notes.join()).toContain("the package is @acme/real");
+  });
+
   it("keeps missing and unreadable facts unknown", async () => {
     const missing = await project({ locked: "2.1.0" });
     expect(await resolveDependencyDocs("lib", missing)).toMatchObject({ version: { state: "not-installed", installed: null }, documents: [], upstream: { registry: null } });
@@ -142,6 +149,22 @@ describe("dependency docs", () => {
       expect((await resolveDependencyDocs("nope", root)).version.state).toBe("unknown");
       expect((await resolveDependencyDocs("my-lib", await python({ installed: "1.2.0+cu118", files: { "requirements.txt": "my-lib==1.2.0" } }))).version.state).toBe("matched");
       for (const name of ["../lib", "a/b", "@scope/lib", "", ".."]) await expect(resolveDependencyDocs(name, root), name).rejects.toThrow(/Invalid Python package name/);
+    });
+
+    it("reads a requirements file in UTF-16, as Windows PowerShell writes it", async () => {
+      const root = await python({ installed: "1.2.0" });
+      const little = Buffer.from("\uFEFFmy-lib==1.2.0\r\n", "utf16le");
+      for (const bytes of [little, Buffer.from(little).swap16()]) {
+        await fs.writeFile(path.join(root, "requirements.txt"), bytes);
+        expect((await resolveDependencyDocs("my-lib", root)).version).toMatchObject({ state: "matched", locked: "1.2.0" });
+      }
+    });
+
+    it("finds a package installed with egg-info", async () => {
+      const site = ".venv/lib/python3.12/site-packages";
+      const info = `${site}/my_lib-1.2.0-py3.12.egg-info/PKG-INFO`;
+      const root = await python({ files: { ".venv/pyvenv.cfg": "version = 3.12.0\n", [info]: "Metadata-Version: 2.1\nName: my-lib\nVersion: 1.2.0\n\n# My lib\n" } });
+      expect(await resolveDependencyDocs("my-lib", root)).toMatchObject({ version: { installed: "1.2.0" }, documents: [{ kind: "readme", path: info }] });
     });
 
     it("prefers npm in a mixed project unless told otherwise", async () => {

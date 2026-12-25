@@ -25,4 +25,4 @@ The notes live in `.soturail/hooks/sessions/`, which Git ignores. They hold file
 - It does not judge whether the executed command was the right check or whether it passed.
 - Effect: in 10 repetitions of one task with Claude Haiku, the hooks recorded events correctly, raised no false alarm and cost about 4% more. The agent always verified its work without them too, so no benefit was shown.
 
-If you installed the hooks with SotuRail 1.7 or earlier, install them again: the old scripts did not run in projects with `"type": "module"` and let `git push` and `sudo` through at the start of a command.
+If you installed the hooks with SotuRail 1.8.0 or earlier, install them again. The old scripts miss forms such as `/bin/rm -rf` and `xargs rm -rf`; those of 1.7 also did not run in projects with `"type": "module"`.
