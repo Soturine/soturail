@@ -483,51 +483,24 @@ function listMcpResourcesPreview(): string[] {
 
 function promptOnly(agent: AgentId, options: AgentExportOptions = {}): string {
   const profile = getAgentProfile(agent);
-  const capability = getAgentCapability(agent);
-  const roleLine = options.role ? `Role focus: ${options.role}` : "Role focus: general project assistance";
-  const includeLine = options.include ? `Include hint: ${options.include}` : "Include hint: verified status, reports, Project Brain briefs and host-safe context only";
+  const roleLine = options.role ? `Role focus: ${options.role}` : "";
+  const includeLine = options.include ? `Include hint: ${options.include}` : "";
   return [
     `# SotuRail ${profile.display_name} Integration`,
     "",
-    "SotuRail is a local-first Context OS for AI coding agents. It builds auditable local artifacts for humans, CI and agent hosts.",
+    "SotuRail keeps local evidence for your work: what ran, what was decided, and whether it still holds. A small change needs nothing from it.",
     "",
-    "SotuRail is not a cloud gateway, autonomous editing agent, telemetry uploader, vector database or provider-specific plugin.",
+    ...[roleLine, includeLine].filter(Boolean).flatMap((line) => [line, ""]),
+    "## When it helps",
     "",
-    `Agent: ${profile.id}`,
-    `Risk level: ${profile.risk_level}`,
-    `Supported modes: ${profile.integration_modes.join(", ")}`,
-    `Payloads: ${capability.recommendedPayloads.join(" + ")}`,
-    roleLine,
-    includeLine,
+    "- A check that you will cite, or a command with long output: `soturail run --summary-only -- <command>`. The full log stays available with `soturail expand <raw_id>`.",
+    "- What was decided before: `soturail memory recall \"<topic>\"`. Check a record marked STALE before you use it.",
+    "- Which checks still hold for the current files: `soturail status --agent`.",
+    "- The documents of the version of a dependency that is installed: `soturail deps docs <package>`.",
+    "- Work that another session continues: `soturail handoff generate`.",
+    "- A change with real risk (several modules, security, data, public contracts): `soturail contract create`.",
     "",
-    "## Verified Starting Points",
-    "",
-    "- Status: `.soturail/status/latest.json` and `.soturail/status/agent.md`.",
-    "- Reports: `.soturail/reports/latest.md`, `.soturail/reports/latest.json` and `.soturail/reports/agent-" + reportAgentName(agent) + ".md`.",
-    "- Project Brain: `.soturail/brain/exports/agent-brief.md` and host-specific exports when generated.",
-    "- Schemas/readiness: `.soturail/schemas/check.json` and `.soturail/readiness/v1.json`.",
-    "- MCP host manifest: `.soturail/mcp/host-manifest.json` from `soturail mcp resources host-manifest --host " + agent + "`.",
-    "",
-    "## Safe Commands",
-    "",
-    "- `soturail status --agent`",
-    "- `soturail report agent --agent " + reportAgentName(agent) + "`",
-    "- `soturail agents doctor --host " + agent + "`",
-    "- `soturail brain doctor --repair-plan`",
-    "- `soturail brain export --agent " + brainExportName(agent) + " --limit 20`",
-    "- `soturail self schemas --check --strict`",
-    "- `soturail self readiness --v1 --strict`",
-    "- `soturail release check --strict`",
-    "",
-    "## Forbidden Defaults",
-    "",
-    "- Do not assume network access, cloud telemetry, external LLM calls or paid embeddings.",
-    "- Do not expose write/mutation MCP resources by default.",
-    "- Do not use shell execution through MCP; SotuRail manifests are read-only by default.",
-    "- Do not publish, tag, push, delete or rewrite history without explicit human approval.",
-    "- Do not include private environment files, tokens, credentials or raw run evidence in host handoff files.",
-    "",
-    "## Host-Aware Policy Notes",
+    "## Rules",
     "",
     ...AGENT_POLICY_NOTES.map((note) => `- ${note}`),
     "",
@@ -540,13 +513,6 @@ function promptOnly(agent: AgentId, options: AgentExportOptions = {}): string {
     "## Warnings",
     "",
     hostSpecificWarning(agent),
-    "- High Project Brain suspect/stale counts mean evidence may be old. They do not necessarily mean the code is broken; run the repair-plan commands before overclaiming.",
-    "",
-    "## Next Commands",
-    "",
-    "- `soturail agents matrix`",
-    "- `soturail agents export --agent " + agent + "`",
-    "- `soturail mcp resources host-manifest --host " + agent + "`",
     ""
   ].join("\n");
 }
@@ -640,10 +606,6 @@ async function writeAgentHostDoctorArtifacts(root: string, host: AgentId, report
 
 function reportAgentName(agent: AgentId): string {
   return getHostAdapter(agent).reportTarget;
-}
-
-function brainExportName(agent: AgentId): string {
-  return getHostAdapter(agent).brainTarget;
 }
 
 function mcpConfigName(agent: AgentId): "claude" | "cursor" | "generic" {

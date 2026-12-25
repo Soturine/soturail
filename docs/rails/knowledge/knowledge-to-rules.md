@@ -1,5 +1,7 @@
 # Knowledge To Rules
 
+> **Deprecated since 1.9.** `soturail brain` keeps working and may be removed in 2.0. Write rules by hand in `.soturail/rules.yaml`, or import them with `soturail ingest`.
+
 SotuRail v0.8.0 connects verified Project Brain knowledge to operational rules.
 
 The flow is:

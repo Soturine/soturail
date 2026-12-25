@@ -17,7 +17,6 @@ soturail agents doctor --all --json
 soturail agents export --agent all
 soturail agents export --agent opencode --out .soturail/agents/opencode
 soturail agents export --agent deepagents --role reviewer
-soturail brain export --agent codex
 soturail agents export --agent deepagents
 soturail agents export --agent deepagents-js
 soturail agents install --agent claude --dry-run
@@ -31,8 +30,6 @@ soturail agents uninstall --agent claude --dry-run
 ```
 
 Default exports are written under both `.soturail/agents/<agent>/` and `.soturail/exports/agents/<agent>/`. The older exports path remains for compatibility; the `.soturail/agents/` path is the v1.1 host workspace. They are meant to be reviewed before use.
-
-Project Brain exports are written under `.soturail/brain/exports/`. They provide verified claims, rules, gaps, stale warnings and source references for agent handoff.
 
 ## Safe Defaults
 
@@ -163,29 +160,6 @@ Generic -> Markdown
 ```
 
 See [structured-payload-rail.md](../context/structured-payload-rail.md).
-
-## Project Brain Briefs
-
-v0.8.0 adds:
-
-```bash
-soturail brain scan
-soturail brain export --agent claude
-soturail brain export --agent codex --limit 10
-soturail brain export --agent gemini
-soturail brain export --agent cursor
-soturail brain export --agent generic
-```
-
-Use these briefs when an agent needs repo-wide facts without a giant context dump. They include source references and stale/suspect warnings, and they remind agents not to overclaim beyond evidence.
-
-v0.8.1 briefs are cleaner and safer:
-
-- verified, suspect and stale records are separated;
-- stale claims are not shown as verified;
-- sections are bounded with `--limit`;
-- `--include-suspect` adds warning context when needed;
-- recovery pointers name the local brain profile, freshness and repair-plan files.
 
 ## Tutorials
 

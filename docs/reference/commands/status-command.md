@@ -16,9 +16,9 @@ Artifacts:
 .soturail/status/agent.md
 ```
 
-The status model aggregates package and CLI version, release notes path, git state, latest eval and benchmark reports, native candidate status, baseline snapshots, Project Brain health, workflow evidence, harness failures, diagram validation and agent readiness.
+The status answers what an agent that starts or resumes work needs: uncommitted changes, the checks recorded with `soturail run` and whether each still holds for the current files, the active workflow and feature, the handoff of the last session, and stale memory. `--agent` prints only that.
 
-`--agent` is intentionally concise. It separates warnings from verified facts, lists safe next commands and avoids raw logs or secrets.
+Release notes, eval, benchmark, native and baseline facts are about SotuRail itself. They are shown only in its own repository (`selfRepository: true`); elsewhere `release.releaseCheck` is `unknown`.
 
 ## v1 JSON Contract
 
@@ -41,7 +41,6 @@ High suspect/stale counts mean the Project Brain evidence may be old. They do no
 
 ```bash
 soturail brain stale --repair-plan
-soturail reverse claims ./src
 soturail brain consolidate --dry-run
 soturail brain doctor --repair-plan
 ```

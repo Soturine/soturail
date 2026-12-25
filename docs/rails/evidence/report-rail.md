@@ -47,11 +47,12 @@ SotuRail reports are local artifacts. They are designed for humans, CI and codin
 - `report redact` prints redaction kinds and counts without leaking secret values.
 - Agent reports keep stale/suspect Project Brain warnings separate from verified facts.
 
+Report sections about releases, eval, benchmarks, native reducers and baselines describe SotuRail itself and appear only in its own repository.
+
 If Project Brain has high suspect/stale counts, reports explain that evidence may be old rather than code being broken. Use:
 
 ```bash
 soturail brain stale --repair-plan
-soturail reverse claims ./src
 soturail brain consolidate --dry-run
 ```
 

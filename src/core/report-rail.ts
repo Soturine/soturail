@@ -416,11 +416,19 @@ async function writeGithubSummary(root: string, report: SotuRailReport): Promise
   return filePath;
 }
 
+/** These describe SotuRail's own release and measurements. In another project they are always empty or wrong. */
+const SELF_SECTIONS = new Set(["release-readiness", "eval-summary", "benchmark-summary", "native-candidates", "baseline-snapshot"]);
+
 function reportSections(status: SotuRailStatus): ReportSection[] {
+  return allSections(status).filter((item) => status.selfRepository || !(SELF_SECTIONS.has(item.id) || (item.id === "brain-health" && status.brain.claims === 0)));
+}
+
+function allSections(status: SotuRailStatus): ReportSection[] {
   return [
     section("project-status", "Project Status", status.project.dirty ? "warning" : "ok", `Git ${status.project.gitCommit}; dirty=${status.project.dirty}.`, [], ["soturail status --json"]),
+    section("recorded-checks", "Recorded Checks", status.checks.some((check) => check.result === "failed") ? "failed" : status.checks.some((check) => check.result === "outdated") ? "warning" : status.checks.length > 0 ? "ok" : "unknown", status.checks.map((check) => `${check.command}: ${check.result}`).join("; ") || "No check was recorded.", [], ["soturail run -- <command>"]),
     section("release-readiness", "Release Readiness", level(status.release.releaseCheck), `Package ${status.release.packageVersion}, CLI ${status.release.cliVersion}, notes ${status.release.releaseNotesPath}.`, [status.release.releaseNotesPath], ["soturail release check"]),
-    section("brain-health", "Brain Health", brainSeverity(status), `${status.brain.claims} claims, ${status.brain.suspect} suspect, ${status.brain.stale} stale; status=${status.brain.brainStatus}. High suspect/stale counts mean evidence may be old, not necessarily broken code.`, [".soturail/brain/doctor.json"], ["soturail brain stale --repair-plan", "soturail reverse claims ./src", "soturail brain consolidate --dry-run", "soturail brain doctor --repair-plan"]),
+    section("brain-health", "Brain Health", brainSeverity(status), `${status.brain.claims} claims, ${status.brain.suspect} suspect, ${status.brain.stale} stale; status=${status.brain.brainStatus}. High suspect/stale counts mean evidence may be old, not necessarily broken code.`, [".soturail/brain/doctor.json"], ["soturail brain stale --repair-plan", "soturail brain consolidate --dry-run", "soturail brain doctor --repair-plan"]),
     section("eval-summary", "Eval Summary", status.eval.failed > 0 ? "failed" : status.eval.latestReport === "missing" ? "unknown" : "ok", `${status.eval.passed} passed, ${status.eval.failed} failed, ${status.eval.warnings} warnings.`, [status.eval.latestReport], ["soturail eval run --suite brain"]),
     section("benchmark-summary", "Benchmark Summary", status.bench.warnings > 0 ? "warning" : status.bench.latestReport === "missing" ? "unknown" : "ok", `${status.bench.cases} cases, ${status.bench.warnings} warnings.`, [status.bench.latestReport], ["soturail bench run --suite brain"]),
     section("native-candidates", "Native Candidates", "ok", `${status.native.candidates} candidates; fallback=${status.native.fallback}; available=${status.native.available}.`, [".soturail/native/candidates.json"], ["soturail native candidates"]),

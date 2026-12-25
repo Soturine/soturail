@@ -170,28 +170,6 @@ Generated workflow diagrams live under `docs/diagrams/` and have matching `.spec
 
 Future Workflow Rail work can add richer trace/report commands, deeper task generation, issue integration and release-specific templates. The boundary stays the same: SotuRail prepares local context, evidence and safety rails, while the agent host owns the editing runtime.
 
-## Project Brain Integration
-
-v0.8.0 lets Workflow Rail evidence reference Project Brain status. A workflow evidence pack can show the local brain profile path, claim count, gap count and stale-event count.
-
-v0.8.1 adds stronger workflow evidence hints:
-
-- brain suspect/stale count;
-- latest brain doctor path when available;
-- repair-plan flow for stale claims that affect release or workflow evidence.
-
-Useful flow:
-
-```bash
-soturail brain scan
-soturail brain stale --repair-plan
-soturail brain doctor --repair-plan
-soturail workflow verify
-soturail workflow evidence <id>
-```
-
-This keeps workflow claims tied to source-backed knowledge rather than chat memory.
-
 ## v0.10.0 Report Evidence
 
 Workflow evidence can now point to:

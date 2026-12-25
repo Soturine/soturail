@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addMemory, approveMemory, listMemory, proposeMemory, pruneStaleMemory, rejectMemory, searchMemory } from "../src/commands/memory.js";
 import { executeRunCommand } from "../src/commands/run.js";
 import { addSpecTask, createSpec, listSpecTasks, markSpecTaskDone } from "../src/commands/spec.js";
@@ -16,6 +16,7 @@ import { compileKnowledge, verifyKnowledge } from "../src/core/knowledge-rail.js
 import { captureMemoryFromFile, recallMemory, rememberMemory, renderRecall } from "../src/core/memory-rail.js";
 import { decidePolicyItem, listPolicyQueue, queuePolicyItem } from "../src/core/policy-rail.js";
 import { recallBrain, scanBrain, type BrainClaimRecord } from "../src/core/project-brain.js";
+import { buildStatus } from "../src/core/status-model.js";
 import { reverseGaps } from "../src/core/reverse-specification.js";
 import { createWorkflow, listWorkflows, readWorkflow, reviewWorkflow, startWorkflow } from "../src/core/workflow-store.js";
 
@@ -139,6 +140,41 @@ it("does not lose changes made at the same time", async () => {
   for (let index = 0; index < 5; index += 1) proposals.push(await proposeMemory(`proposal ${index}`, {}, root));
   await Promise.all(proposals.map((item) => rejectMemory(item.id, root)));
   expect(await listMemory("pending", root)).toBe("No pending memory.\n");
+});
+
+it("status tells an ordinary project about its own work, not about SotuRail", async () => {
+  await git("init", "-q");
+  await write(".gitignore", ".soturail/\n");
+  await write("package.json", '{"name":"shop","version":"3.0.0"}\n');
+  await write("check.cjs", "process.exitCode = require('node:fs').existsSync('broken') ? 1 : 0;\n");
+  await git("add", ".");
+  await git("commit", "-qm", "base");
+  const agent = async () => fs.readFile((await buildStatus(root)).paths.agent, "utf8");
+  expect(await agent()).toMatch(/checks: none recorded/);
+  expect(await agent()).not.toMatch(/soturail (?:self|release|brain|eval|bench|native|dashboard)\b|readiness|Brain/);
+
+  await executeRunCommand(["node", "check.cjs"], { summaryOnly: true }, root);
+  expect(await agent()).toContain("`node check.cjs`: passed on the current files");
+  await write("broken", "");
+  expect(await agent()).toContain("ran before the last change");
+  await executeRunCommand(["node", "check.cjs"], { summaryOnly: true }, root);
+  expect(await agent()).toMatch(/node check\.cjs`: FAILED[\s\S]*1 recorded check\(s\) failed/);
+});
+
+it("deprecated commands say what to use, on stderr only", async () => {
+  const { buildProgram } = await import("../src/cli.js");
+  const program = buildProgram();
+  expect(program.commands.filter((command) => command.description().endsWith("(deprecated)")).map((command) => command.name()).sort()).toEqual(["brain", "obs", "reverse", "tasklet"]);
+  const errors = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+  try {
+    await program.parseAsync(["tasklet", "list"], { from: "user" });
+    expect(errors.mock.calls.join("")).toMatch(/^Deprecated: soturail tasklet .*v2\.0/);
+    expect(output.mock.calls.join("")).not.toContain("Deprecated");
+  } finally {
+    for (const spy of [errors, output, cwd]) spy.mockRestore();
+  }
 });
 
 describe("project brain", () => {

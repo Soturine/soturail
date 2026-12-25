@@ -7,8 +7,8 @@ SotuRail v1.0.0 froze the first stable local command surface. v1.1–v1.5 added 
 - `soturail status`
 - `soturail report`
 - `soturail dashboard`
-- `soturail obs`
-- `soturail brain`
+- `soturail obs` (deprecated since 1.9)
+- `soturail brain` (deprecated since 1.9)
 - `soturail eval`
 - `soturail bench`
 - `soturail native`
@@ -38,13 +38,15 @@ SotuRail v1.0.0 froze the first stable local command surface. v1.1–v1.5 added 
 - `soturail eval dataset init|run`
 - `soturail eval golden|regression`
 - `soturail skills template|lint|eval|report|build|fold-in`
-- `soturail tasklet create|list|run --dry-run|export`
+- `soturail tasklet create|list|run --dry-run|export` (deprecated since 1.9)
 - `soturail capabilities list|describe`
 - `soturail candidates record|list`
 - `soturail contract create|verify|revise|attest`
 - `soturail skills discover|describe|migrate`
 - `soturail skills export --layout portable`
 - `soturail mcp smoke`
+
+`soturail reverse` was never on this list and is deprecated too. Each deprecated command says on stderr what to use instead.
 
 Stable means the command should remain local, documented, covered by smoke or contract tests, and changed compatibly where possible.
 

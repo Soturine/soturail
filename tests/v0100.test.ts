@@ -23,8 +23,8 @@ async function tempProject(): Promise<string> {
   await writeFile(path.join(root, "CHANGELOG.md"), `## [${SOTURAIL_VERSION}]\n\n- Report rail fixture.\n`, "utf8");
   await writeFile(path.join(root, "LICENSE"), "MIT\n", "utf8");
   await writeFile(path.join(root, ".github", "workflows", "ci.yml"), "name: ci\n", "utf8");
-  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "soturail-report-fixture", version: SOTURAIL_VERSION, bin: { soturail: "dist/cli.js" }, files: ["dist", "README.md", "LICENSE", "docs"] }, null, 2), "utf8");
-  await writeFile(path.join(root, "package-lock.json"), JSON.stringify({ name: "soturail-report-fixture", version: SOTURAIL_VERSION, lockfileVersion: 3, packages: { "": { name: "soturail-report-fixture", version: SOTURAIL_VERSION } } }, null, 2), "utf8");
+  await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "soturail", version: SOTURAIL_VERSION, bin: { soturail: "dist/cli.js" }, files: ["dist", "README.md", "LICENSE", "docs"] }, null, 2), "utf8");
+  await writeFile(path.join(root, "package-lock.json"), JSON.stringify({ name: "soturail", version: SOTURAIL_VERSION, lockfileVersion: 3, packages: { "": { name: "soturail", version: SOTURAIL_VERSION } } }, null, 2), "utf8");
   await writeFile(path.join(root, "dist", "cli.js"), `if (process.argv.includes('--version')) console.log('${SOTURAIL_VERSION}');\n`, "utf8");
   await writeFile(path.join(root, "src", "core", "version.ts"), `export const SOTURAIL_VERSION = "${SOTURAIL_VERSION}";\n`, "utf8");
   await writeFile(path.join(root, "docs", "releases", `RELEASE_NOTES_v${SOTURAIL_VERSION}.md`), "# Notes\n", "utf8");
@@ -43,7 +43,7 @@ describe("v0.10.0 local reports observability and dashboard rail", () => {
     expect(json.release.packageVersion).toBe(SOTURAIL_VERSION);
     expect(markdown).toContain("SotuRail Status");
     expect(agent).toContain("Current Project Status");
-    expect(agent).toContain("Do Not Do");
+    expect(agent).toContain("release readiness:");
   });
 
   it("builds reports exports latest summaries agent reports and GitHub summaries", async () => {
