@@ -16,36 +16,35 @@ SotuRail organizes, constrains and proves.
 
 ## What the evidence says so far
 
-Measured on small tasks with an automatic check of the result ([October](docs/audits/v1.7.0-real-agent-qualification-results.md), [December](docs/audits/2026-12-24-evolution-ledger.md)):
+Measured with an automatic check of the result ([October](docs/audits/v1.7.0-real-agent-qualification-results.md), [December](docs/audits/2026-12-24-evolution-ledger.md)):
 
-- No gain in task success from SotuRail. Codex used it in every task and spent 2.2–3× the tokens in October; this has not been measured again. Claude almost never chose the Skills.
-- No task failed because structural facts were missing.
-- Defects that made agents worse were found and fixed: false "not ready" verdicts, summaries that lost the failing test, and a guard hook that blocked nothing.
+- No gain in task success from SotuRail, on small tasks or on larger ones (up to 204 files, two sessions, about 30 rules). Agents solved the larger tasks alone in 40 of 40 runs.
+- A perfect list of dependents did not raise success either, so there is no case for a structural provider.
+- Installed Skills cost tokens. Codex uses them always, Sonnet often on larger tasks, Haiku never.
+- What SotuRail gives is a verdict that does not depend on what the agent says: which checks ran, on which code, and whether they still hold.
 
 ## Next
 
 | Work | Start when |
 |---|---|
-| Measure agents on larger, riskier tasks, with three or more repetitions | The owner approves the model cost |
+| Release 2.0: remove the deprecated rails, decide whether specs join Change Contracts, and whether `agents install` adds a block instead of replacing the file | The owner decides what goes |
 | Confirm the hook reminder and the MCP Skills extension in a real host | A person runs the host interactively |
-| Receipts that link an execution envelope to what happened afterwards | A consumer needs the outcome, not only the verdict |
-| Knowledge that becomes stale when a source it depends on changes | Real use shows stale knowledge being trusted |
-| Online source for `dependency.docs` | The installed package often fails to answer; the result must carry source, version and digest |
-| `StructuralProvider` | A benchmark with 50+ files and dependents that the prompt does not name shows fewer misses in 2 of 3 repetitions |
+| Measure Codex again with the shorter instructions | Codex quota is available |
+| Outcome ledger: what happened after a verdict | Somebody needs the outcome, not only the verdict |
 | Migration of stored artifacts between versions | A stored format has to change in an incompatible way |
 
-## Candidates for removal in 2.0
+## Deprecated, for removal in 2.0
 
-These commands have tests, but none appears in any recorded agent transcript: `tasklet`, `dashboard`, `obs`, `reverse`, `harness`, `brain`, `memory`, `policy`, `spec` and `diagram`. The tasks were small, so this is a reason to ask and not yet a reason to remove. Before 2.0, ask users, then deprecate what nobody needs, following the [deprecation policy](docs/reference/contracts/deprecation-policy.md).
+`brain`, `obs`, `reverse` and `tasklet`. On real projects they gave nothing that is not in the code or in another command. They follow the [deprecation policy](docs/reference/contracts/deprecation-policy.md).
 
-## Optional, later
+Kept and frozen, without new features: context routing, role packs, `knowledge`, `diagram`, `policy`, `dashboard` and the native reducers.
 
-A rebuildable SQLite/FTS index, multilingual semantic search after a benchmark, an AGT/ACS governance provider after a pinned upstream contract, and a conductor that uses stable contracts and approval boundaries.
+## Decided against
 
-## Not planned
+Code graph, SQLite/FTS index, Design Rail, diagram rendering, agent evolution loop, conductor, and exporters for ATIF and OKF. The [reconciliation](docs/audits/2026-12-24-roadmap-reconciliation.md) has the reason for each and what would open it again.
 
 SotuRail does not become a mandatory cloud backend, model provider or router, vector or graph database, autonomous coding runtime, MCP marketplace, browser automation suite or media pipeline.
 
 ## Old roadmaps
 
-Plans from v0.x to v1.6 are kept as history. The [reconciliation of 42 historical themes](docs/audits/historical-roadmap-reconciliation-2026-10-18.md) says what was delivered, changed, postponed or dropped.
+Plans from v0.x to v1.6 are kept as history. The [reconciliation](docs/audits/2026-12-24-roadmap-reconciliation.md) covers all 42 historical themes and every open item.

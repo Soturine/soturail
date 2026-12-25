@@ -70,7 +70,7 @@ After v1.7.1, on branch `evolve/next`. The changelog lists every change; this se
 - In all recorded runs, Codex used it in every task and Claude almost never, with the same eight Skills available. Claude chooses a Skill by its description, and small tasks do not match "in a SotuRail repository". That is the right choice for a small task.
 - The path that does not depend on the model's choice, the Claude Code hooks, was broken: the guard failed in ES module projects, suggestions went to a stream that Claude never sees, and uninstall removed nothing.
 - With working hooks, [10 repetitions of one task](../../benchmarks/agent-qualification/results/hooks-claude-haiku-t10-20261224.report.md) gave the same success (10/10) and no unverified delivery with or without them, at 4% more cost. The problem that the reminder addresses did not occur, so the result is inconclusive.
-- Correction: an earlier reading said that Haiku often delivered without verification. The metric counted reports written after the tests. Counting code only, it is 3 of 48 Haiku runs and 0 of 25 Sonnet runs.
+- Correction: an earlier reading said that Haiku often delivered without verification. The metric counted reports written after the tests. Counting code only, it is 2 of 48 Haiku runs and 0 of 25 Sonnet runs. (Until v1.9 this page said 3; see the third round.)
 
 Decision: no change to the Skill descriptions, because a change could not be measured in this round, and nothing that forces a call.
 
@@ -129,3 +129,61 @@ Recommendation: present SotuRail as the layer that shows whether a change was re
 Not changed on purpose: `agents install` replaces an existing `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` (with a backup), while `hooks install` adds a block to the file. Joining the two would change a stable command, so it is a question for 2.0.
 
 Decided by the owner after the first round: PR #4 merged, full license text added, version set to 1.7.0, release of v1.7.0 authorized.
+
+## Third round
+
+After v1.8.0: [PR #14](https://github.com/Soturine/soturail/pull/14) (v1.8.1), [#15](https://github.com/Soturine/soturail/pull/15), [#16](https://github.com/Soturine/soturail/pull/16) and [#17](https://github.com/Soturine/soturail/pull/17). The [roadmap reconciliation](2026-12-24-roadmap-reconciliation.md) says where every planned item ended.
+
+### What a second review of v1.8.0 found
+
+A review that did not take part in writing v1.8.0 read the change again.
+
+| Defect | Effect | Since |
+|---|---|---|
+| One redactor instead of four lost names inside a line, such as `export DB_PASSWORD=` | Secrets that 1.7.1 masked were shown and stored | **1.8.0** |
+| `run` masked after shortening | A piece of a long key stayed | 1.8.0 |
+| The guard missed `/bin/rm -rf`, `xargs rm -rf` and others, and blocked searches for the text | False safety and wrong blocks | 1.8.0 |
+| Links to files that do not exist yet, and backup names | A file outside the project could be created | 1.8.0 |
+| Removing the redaction from four outputs broke no test | The first defect passed every check | 1.8.0 |
+
+The lesson is the last row. Each output now has a test with a secret that only its name reveals.
+
+CI found one more, in the test and not in the review: `soturail run -- node -e "f(x)"` never worked on Linux and macOS, and `a&b` ran a second command on Windows.
+
+### The rails on real projects
+
+All ten rails that no agent had used were run on tRPC, TanStack Query, a private project and this repository.
+
+- Only memory and the session handoff hold facts that are not in the code.
+- `workflow review` said `pass` without looking, and `brain scan` stored facts about SotuRail as verified facts of any project. Fixed.
+- `status --agent` and the installed instructions sent agents to commands about SotuRail's own release. This may be part of the 2.2× token use measured with Codex in October. It was not measured again.
+
+### Larger tasks
+
+83 and 204 files, two sessions with a fact that becomes wrong in between, and about 30 rules in four documents. 40 runs; the hidden checks of the result passed in all of them.
+
+| Arm | Model | Success | Tokens against the baseline of the same tasks |
+|---|---|---:|---:|
+| Baseline | Haiku 5.5 | 12/12 | — |
+| Perfect list of dependents in the prompt | Haiku 5.5 | 6/6 | −33% |
+| Skills | Haiku 5.5 | 6/6 | +20%, without using SotuRail |
+| Hooks | Haiku 5.5 | 8/8 | no wrong block |
+| Baseline | Sonnet | 4/4 | — |
+| Skills | Sonnet | 4/4 | +29%; a Skill was chosen in 3 of 4 |
+
+Current models solve these tasks alone. That leaves no room to show a gain in success, and it means that the structural provider has no case. The samples are small and the token differences vary a lot between runs.
+
+Two mistakes in the harness are worth keeping.
+
+The metrics treated a check that ran and failed as a check that never ran, and blamed the second agent for a test that the simulated teammate had broken. One Sonnet run with Skills was reported as a regression, a false verification and a wrong "not ready". In fact it ran the suite after its last edit, saw the failing test, explained the cause and said that the work was not ready. The rules now have tests, and the stored runs were measured again. Only that run and one of the 48 older ones changed.
+
+With permissions that the prompt did not state, one refused command made the agent give up on running anything. The first runs were discarded.
+
+### Not run
+
+| Item | Reason |
+|---|---|
+| Codex | Another subscription |
+| MCP arm, and v1.7.1 against v1.8 | Agents did not call SotuRail in these tasks, so the arms could not differ in success |
+| RTK, Serena, CodeGraph and others side by side | A perfect provider showed no gain in success; published studies are in the [research index](../ecosystem/2026-external-research-master-index.md#second-review-of-2026-12-24) |
+| Hooks and MCP Skills in an interactive session | Needs a person |

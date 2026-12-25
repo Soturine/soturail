@@ -294,6 +294,41 @@ Two studies matter more than any tool. [Gloaguen et al.](https://arxiv.org/abs/2
 | [Dagger](https://github.com/dagger/dagger) | 1.0.0, 2026-12-21 | Apache-2.0 | Portable CI; GitHub Actions is enough. |
 | NIST SSDF | SP 800-218, not read again | public | Reference for the release checklist. |
 
+## Second review of 2026-12-24
+
+Sources and code were read; nothing was installed. "Authors" marks a study by the authors of the method.
+
+### Does it help agents?
+
+| Subject | Study | Result |
+|---|---|---|
+| Code graph through MCP | [mcpbr](https://zenodo.org/records/18627369), preprint, 500 SWE-bench Verified tasks | 15% cheaper, but resolution fell from 49.8% to 42.4% |
+| Graph to choose tests | [TDAD](https://arxiv.org/abs/2603.17973), authors, 125 tasks | Regressions fell from 6.1% to 1.8%; instructions to follow TDD alone raised them |
+| Graph to find files | [ServiceExplorer](https://arxiv.org/abs/2611.17388), authors, 100 pull requests | Better localization; task success was not measured |
+| Shorter command output | [JetBrains on RTK](https://blog.jetbrains.com/ai/2026/07/rtk-claude-code-token-savings/), version 0.43 | No token saving, slightly higher cost |
+| Shorter command output | [Token Reduction Is Not Cost Reduction](https://arxiv.org/abs/2607.12161) | 38% fewer output tokens, 7% higher cost, fewer correct patches when aggressive |
+| Skills | [SWE-Skills-Bench](https://arxiv.org/abs/2603.15401), 49 Skills | 39 of 49 changed nothing |
+| Skills | [SkillsBench](https://arxiv.org/abs/2602.12670), 87 tasks | +16.6 points; small Skills beat large bundles |
+| Memory | [VibeMemBench](https://arxiv.org/abs/2609.23570), 111 tasks | 11 of 12 combinations did not beat no memory; verified experience helped a little |
+
+Decisions: no code graph; `soturail run` is presented as evidence, not as token saving; Skills stay few and small; memory is tied to its source.
+
+### Tools
+
+| Tool | Version and license | Note |
+|---|---|---|
+| [code-review-graph](https://github.com/tirth8205/code-review-graph) | 2.4.0.1, MIT | Impact in one command, many languages |
+| [fallow](https://github.com/fallow-rs/fallow), [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) | 4.0.1 and 18.9.1, MIT | Impact for TypeScript and JavaScript. First candidates if the structural question opens again |
+| [Serena](https://github.com/oraios/serena) | 2.1.0, GPL-3.0 | No single command, and a usage ping at start. No longer the first candidate |
+| [CodeGraph](https://github.com/colbymchenry/codegraph), [LeanCTX](https://github.com/yvgude/lean-ctx), [Headroom](https://github.com/headroomlabs-ai/headroom) | active | Telemetry is on by default |
+| [Context7](https://context7.com/docs/api-guide) | 4.9.19, client MIT | A version that is not indexed becomes the closest one. This is why `deps fetch` goes to the registry |
+
+### Formats and hosts
+
+- **ATIF:** 1.8 is in use, and [2.0 is a draft](https://github.com/harbor-framework/harbor/blob/main/rfcs/0004-trajectory-format-v2.md) in another file format. **in-toto [test-result](https://github.com/in-toto/attestation/blob/main/spec/predicates/test-result.md)** fits our receipts best, but no user of it was found. No exporter for now.
+- **AGT and ACS:** no stable contract yet; see the [reconciliation](../audits/2026-12-24-roadmap-reconciliation.md).
+- **Claude Code:** MCP Skills are generally available since 2.1.353. A failed command with more than about 10,000 characters is [cut without a path to the rest](https://code.claude.com/docs/en/tools-reference); this is where `soturail run` still adds something. `/goal` judges from the conversation and runs nothing.
+
 ## Traceability
 
 For current architectural decisions see:

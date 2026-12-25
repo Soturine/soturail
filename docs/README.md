@@ -56,6 +56,7 @@ These pages and the implementation tracker are in the [repository](https://githu
 
 - [All Roadmap Docs](roadmap/)
 - [Roadmap Index](roadmap/future-rails-index.md)
+- [Roadmap Reconciliation (2026-12-24)](audits/2026-12-24-roadmap-reconciliation.md)
 - [Historical Roadmap Reconciliation (2026-10-18)](audits/historical-roadmap-reconciliation-2026-10-18.md)
 - [v1.6 Agent-Native Semantic Control Plane Master Prompt](roadmap/v1.6.0-agent-native-semantic-control-plane-master-prompt.md)
 - [2026 External Research Master Index](ecosystem/2026-external-research-master-index.md)
