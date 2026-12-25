@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Command } from "commander";
 import { appendJsonl, ensureWorkspace, getWorkspacePaths, readJsonl } from "../core/config.js";
 import { getCurrentGitCommit, hashFile } from "../core/git.js";
+import { redactText } from "../core/report-redaction.js";
 import { WorkspaceGuard } from "../core/workspace-guard.js";
 import {
   captureMemoryFromFile,
@@ -55,7 +56,7 @@ export async function addMemory(content: string, options: MemoryAddOptions = {},
   const record: MemoryRecord = {
     timestamp: new Date().toISOString(),
     git_commit: await getCurrentGitCommit(root),
-    content
+    content: redactText(content).text
   };
 
   if (options.file) {
@@ -102,7 +103,7 @@ export async function proposeMemory(text: string, options: MemoryAddOptions = {}
     id: memoryId(text),
     created_at: new Date().toISOString(),
     git_commit: await getCurrentGitCommit(root),
-    text,
+    text: redactText(text).text,
     source: options.source ?? "manual",
     status: "pending"
   };
@@ -162,10 +163,10 @@ export async function listMemory(kind: "pending" | "approved", root = process.cw
   const paths = getWorkspacePaths(root);
   if (kind === "pending") {
     const records = (await readJsonl<PendingMemoryRecord>(paths.memoryPendingFile)).filter((item) => item.status === "pending");
-    return records.length > 0 ? `${records.map((item) => `${item.id} ${item.text}`).join("\n")}\n` : "No pending memory.\n";
+    return records.length > 0 ? redactText(`${records.map((item) => `${item.id} ${item.text}`).join("\n")}\n`).text : "No pending memory.\n";
   }
   const records = await readJsonl<ApprovedMemoryRecord>(paths.memoryApprovedFile);
-  return records.length > 0 ? `${records.map((item) => `${item.id}${item.stale ? " [stale]" : ""} ${item.text}`).join("\n")}\n` : "No approved memory.\n";
+  return records.length > 0 ? redactText(`${records.map((item) => `${item.id}${item.stale ? " [stale]" : ""} ${item.text}`).join("\n")}\n`).text : "No approved memory.\n";
 }
 
 export async function pruneStaleMemory(root = process.cwd()): Promise<string> {
@@ -204,7 +205,8 @@ export async function searchMemory(term: string, root = process.cwd()): Promise<
   // Pre-v1.6 approval mirror lines are superseded by the canonical approved store.
   const logLines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0 && !isApprovalMirror(line));
   const approvedLines = (await readApprovedMemory(root, { includeStale: true })).map((record) => JSON.stringify({ ...record, content: `[approved] ${record.text}`, approved: true }));
-  return [...logLines, ...approvedLines].filter((line) => line.toLowerCase().includes(needle));
+  // Versions before 1.8.1 stored the text as it was typed.
+  return [...logLines, ...approvedLines].map((line) => redactText(line).text).filter((line) => line.toLowerCase().includes(needle));
 }
 
 function isApprovalMirror(line: string): boolean {

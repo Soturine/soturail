@@ -12,8 +12,9 @@ Corrections to 1.8.0, found by reviewing it again; see `docs/releases/RELEASE_NO
 
 ### Security
 
-- Secrets that 1.7.1 masked were shown again by 1.8.0. The single redactor of 1.8.0 missed names that only end in `PASSWORD`, `TOKEN` or `SECRET` when they were not at the start of a line, such as `export DB_PASSWORD=...` or `clientSecret: ...`. They reached output, memory, evidence and MCP responses. Every output now has a test with such a value.
+- Secrets that 1.7.1 masked were shown again by 1.8.0. The single redactor of 1.8.0 missed names that only end in `PASSWORD`, `TOKEN` or `SECRET` when they were not at the start of a line, such as `export DB_PASSWORD=...` or `clientSecret: ...`. They reached output, memory, evidence and MCP responses. The outputs of `run`, `expand`, evidence, memory, offloaded context and MCP now have a test with such a value.
 - `soturail run` masks the output before it shortens it. A key or a token that the summary cut in two was no longer recognized, and a part of it was shown.
+- `memory add` and `memory propose` mask the text before they store it; `memory search` and `memory list` mask records of earlier versions.
 - `soturail read` and `soturail format` also mask variables that a script exports and unquoted values in `.env`, YAML, TOML, INI and similar files.
 - The Claude Code guard hook refuses `/bin/rm -rf`, `env rm -rf`, `xargs rm -rf`, `find -exec rm -rf`, `then rm -rf` and other forms that passed. It no longer refuses a search for the text, such as `grep 'git push'`.
 - Commands that install or remove files also refuse a link to a file that does not exist yet, a backup name that is a link, and a linked `.claude/hooks` directory. The first two could create a file outside the project; the last could delete one.

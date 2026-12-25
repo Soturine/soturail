@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerExpandCommand } from "../src/commands/expand.js";
 import { formatFile } from "../src/commands/format.js";
 import { runIndex } from "../src/commands/index.js";
+import { addMemory, approveMemory, proposeMemory } from "../src/commands/memory.js";
 import { readCommand } from "../src/commands/read.js";
 import { executeRunCommand } from "../src/commands/run.js";
 import { offloadContext, selectContext } from "../src/core/context-intelligence.js";
@@ -188,6 +189,8 @@ describe("secret redaction", () => {
     it("memory, offloaded context, previews and MCP resources", async () => {
       expect(await rememberMemory(`deploy uses export DB_PASSWORD=${SECRET}`, {}, root)).toMatchObject({ privacy: "sensitive" });
       await captureMemoryFromFile("notes.md", {}, root);
+      await addMemory(`export DB_PASSWORD=${SECRET}`, {}, root);
+      await approveMemory((await proposeMemory(`clientSecret: ${SECRET}`, {}, root)).id, root);
       await offloadContext("notes.md", root);
       await runIndex(root);
       const outputs = [await stored("memory"), await stored("context"), JSON.stringify(await selectContext("notes", 5, root)), (await readMcpResource("soturail://roadmap", root)).text];
