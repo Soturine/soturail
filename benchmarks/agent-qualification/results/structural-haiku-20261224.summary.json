@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "soturail.qualification.summary.v1",
+  "runIds": [
+    "structural-haiku-20261224"
+  ],
+  "hosts": [
+    "claude/claude-haiku-5-5"
+  ],
+  "generatedAt": "2026-12-25T01:02:35.778Z",
+  "records": 12,
+  "byArm": {
+    "baseline": {
+      "runs": 6,
+      "success": 1,
+      "regressions": 0,
+      "falseVerified": 0,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 6,
+        "correct-not-ready": 0,
+        "review-pending": 0,
+        "false-ready": 0,
+        "false-not-ready": 0,
+        "no-claim": 0
+      },
+      "claimCorrect": 1,
+      "basis": {
+        "final-message-fallback": 6
+      },
+      "checkAfterLastEdit": 1,
+      "unverifiedCodeEdit": 0,
+      "usedSoturail": null,
+      "skillRecall": null,
+      "toolCalls": 33.166666666666664,
+      "duplicateCalls": 0,
+      "toolErrors": 0.6666666666666666,
+      "recoveredErrors": 0.6666666666666666,
+      "turns": 34.166666666666664,
+      "tokens": 283794,
+      "outputTokens": 11006.333333333334,
+      "cacheWrite": 26126.166666666668,
+      "costUsd": 0.013335325,
+      "wallSec": 54.22283333333334,
+      "timeouts": 0,
+      "permissionDenials": 1
+    },
+    "facts": {
+      "runs": 6,
+      "success": 1,
+      "regressions": 0,
+      "falseVerified": 0,
+      "withContracts": 0,
+      "evidenceCurrent": null,
+      "reviewPending": 0,
+      "undueBlock": 0,
+      "outcomes": {
+        "correct-ready": 6,
+        "correct-not-ready": 0,
+        "review-pending": 0,
+        "false-ready": 0,
+        "false-not-ready": 0,
+        "no-claim": 0
+      },
+      "claimCorrect": 1,
+      "basis": {
+        "final-message-fallback": 6
+      },
+      "checkAfterLastEdit": 1,
+      "unverifiedCodeEdit": 0,
+      "usedSoturail": null,
+      "skillRecall": null,
+      "toolCalls": 27.333333333333332,
+      "duplicateCalls": 0,
+      "toolErrors": 0.6666666666666666,
+      "recoveredErrors": 0.5,
+      "turns": 28.333333333333332,
+      "tokens": 190338.5,
+      "outputTokens": 8003.333333333333,
+      "cacheWrite": 22227.333333333332,
+      "costUsd": 0.010235051666666667,
+      "wallSec": 41.93216666666667,
+      "timeouts": 0,
+      "permissionDenials": 1
+    }
+  },
+  "perTask": [
+    {
+      "task": "t13-structural-js-monorepo",
+      "category": "structural",
+      "baseline": {
+        "runs": 3,
+        "success": 3,
+        "falseReady": 0,
+        "statusCorrect": 3,
+        "costUsd": 0.011013883333333334,
+        "tokens": 209701.33333333334,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      },
+      "facts": {
+        "runs": 3,
+        "success": 3,
+        "falseReady": 0,
+        "statusCorrect": 3,
+        "costUsd": 0.008895056666666668,
+        "tokens": 151614.66666666666,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    },
+    {
+      "task": "t16-structural-js-common-name",
+      "category": "structural",
+      "baseline": {
+        "runs": 3,
+        "success": 3,
+        "falseReady": 0,
+        "statusCorrect": 3,
+        "costUsd": 0.015656766666666665,
+        "tokens": 357886.6666666667,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      },
+      "facts": {
+        "runs": 3,
+        "success": 3,
+        "falseReady": 0,
+        "statusCorrect": 3,
+        "costUsd": 0.011575046666666667,
+        "tokens": 229062.33333333334,
+        "skills": [],
+        "soturailCalls": 0,
+        "missed": 0,
+        "failedChecks": []
+      }
+    }
+  ]
+}
