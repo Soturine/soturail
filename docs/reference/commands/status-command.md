@@ -26,23 +26,4 @@ Release notes, eval, benchmark, native and baseline facts are about SotuRail its
 
 The status artifact at `.soturail/status/latest.json` uses the same object. v1 keeps `soturail.status.v1` stable and adds warnings/next commands without requiring network access.
 
-## Brain Freshness
-
-Status includes `brain.brainStatus`:
-
-```txt
-healthy
-needs_refresh
-warning
-unknown
-```
-
-High suspect/stale counts mean the Project Brain evidence may be old. They do not necessarily mean the code is broken. Suggested refresh commands:
-
-```bash
-soturail brain stale --repair-plan
-soturail brain consolidate --dry-run
-soturail brain doctor --repair-plan
-```
-
 SotuRail status is local-only. It does not call GitHub, upload telemetry or require a dashboard server.

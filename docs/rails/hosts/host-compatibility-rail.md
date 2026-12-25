@@ -109,7 +109,7 @@ Literal host branches in `src/`: **121 before, 7 after** (the registry's own gen
 | Codex | `.agents/skills/` | verified docs, 2026-10-04 |
 | Cursor | `.agents/skills/` (also `.cursor/skills`, `.claude/skills`, `.codex/skills`) | verified docs, 2026-10-04 |
 | Gemini CLI | `.agents/skills/` alias (also `.gemini/skills`) | verified docs, 2026-10-04 |
-| Kimi, OpenCode, Amp, Kiro, Antigravity, Deep Agents, gemini-legacy and unknown hosts | portable `.agents/skills/` | generic fallback — native support not claimed |
+| Kimi, OpenCode, Amp, Kiro, Antigravity, Deep Agents, and unknown hosts | portable `.agents/skills/` | generic fallback — native support not claimed |
 
 ```bash
 soturail skills export --target claude --layout portable --install   # writes .claude/skills/

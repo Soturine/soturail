@@ -44,6 +44,6 @@ Compilation extracts headings, commands, terms, concise local summaries, file pa
 - Binary, generated and oversized files are skipped.
 - No cloud calls, embeddings, model calls or mandatory database.
 - Generated summaries are source signals, not stronger claims than the original files.
-- Knowledge Rail organizes source material; it does not replace Project Brain or a full static analyzer.
+- Knowledge Rail organizes source material; it does not replace a full static analyzer.
 
-Related: [Evidence Provenance Rail](../evidence/evidence-provenance-rail.md), [Skill Rail 2.0](../skills/skill-rail-2.md), [Security Boundaries](../../security/security-boundaries.md).
+Related: [Evidence Provenance Rail](../evidence/evidence-provenance-rail.md), [Security Boundaries](../../security/security-boundaries.md).

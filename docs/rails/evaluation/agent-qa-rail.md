@@ -22,8 +22,7 @@ The default checks verify that:
 - exports avoid unrelated product or autonomous-runtime claims;
 - knowledge packs include metadata and source maps;
 - evidence reports do not claim unsupported verification;
-- skills expose reviewed safety information;
-- tasklets remain dry-run templates.
+- Skills are well formed and have no unsafe content.
 
 ## Policy
 

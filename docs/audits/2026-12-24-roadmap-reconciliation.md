@@ -23,7 +23,7 @@ Every historical theme and every open item of the [tracker](../roadmap/verified-
 | H09 | Hosts and hooks | Implemented | `host-adapters.ts`, `hooks/claude.cjs` | `agents install`, `hooks install` | Install safety and hook suites; 8 agent runs, no wrong block | The guard compares text. Its reminder was not seen in an interactive session |
 | H10 | MCP | Implemented | `mcp-server.ts`, `mcp-tools.ts` | Hosts with MCP | MCP integrity, smoke | Skills extension not confirmed in a real host |
 | H11 | Portable Skills | Implemented | `skills/`, `skill-model.ts` | Codex in every recorded task; Sonnet in 3 of 4 large ones; Haiku in none | Skill suites, benchmarks | Keep. Costs tokens; success is the same |
-| H12 | Specs | Partial | `spec.ts` | Context packs | `rails-correctness.test.ts` | Overlaps Change Contracts. Not extended; joining the two is a question for 2.0 |
+| H12 | Specs | Partial | `spec.ts` | Context packs | `rails-correctness.test.ts` | Overlaps Change Contracts. Not extended; joining the two is a decision for the owner |
 | H13 | Design Rail | Closed | — | None | — | Out of scope: no consumer appeared |
 | H14 | Diagram validation | Implemented | `diagram-validator.ts` | `workflow verify`, evidence pack | `rails-correctness.test.ts` | Checks declaration and brackets, not the whole syntax. Frozen |
 | H15 | Diagram render and sync | Closed | — | None | — | Hosts and editors render Mermaid |
@@ -31,18 +31,18 @@ Every historical theme and every open item of the [tracker](../roadmap/verified-
 | H17 | Sessions, features and handoff | Implemented | `harness-lifecycle.ts` | Status, the next session | Same | Keep: holds facts that are not in the code. The two-session benchmark succeeded without it |
 | H18 | Evidence and reports | Implemented | `evidence-provenance.ts`, `report-rail.ts` | Status, workflow review, contracts | Integrity and redaction suites | Masks known formats and named fields |
 | H19 | Policy queue | Implemented | `policy-rail.ts` | Workflow verify | `rails-correctness.test.ts` | A record, not enforcement; hosts ask for permission themselves. Frozen |
-| H20 | Dual gate and execution envelope | Implemented | `governance.ts`, `execution-envelope.ts` | Contract verify | Governance suite | No agent run needed the envelope |
+| H20 | Dual gate and execution envelope | Implemented | `governance.ts`, `execution-envelope.ts` | Contract verify | Governance suite | No agent run needed the envelope. No CLI command calls it; only its tests do |
 | H21 | Change Contracts | Implemented | `contract-lifecycle.ts` | `soturail-change` Skill, readiness receipts | Contract lifecycle suite | Keep; the core of the product |
-| H22 | Reverse specification | Deprecated | `reverse-specification.ts` | None seen | Used on real projects: found nothing that is not in the code | Removal in 2.0 is the owner's decision |
-| H23 | Project Brain | Deprecated | `project-brain.ts` | None seen | Same; it also recorded false facts, now fixed | Memory with a linked file covers what was useful |
+| H22 | Reverse specification | Removed | None | None seen | Used on real projects: found nothing that is not in the code | Removed for 2.0 on 2026-12-25 |
+| H23 | Project Brain | Removed | None | None seen | Same; it also recorded false facts | Removed for 2.0 on 2026-12-25. Memory with a linked file covers what was useful |
 | H24 | Knowledge packs | Implemented | `knowledge-rail.ts` | `soturail-knowledge` Skill | `rails-correctness.test.ts` | Summaries are the first lines of each file. Frozen |
 | H25 | Knowledge and code graph | Closed | — | None | See H37 | Would come only after H37 |
 | H26 | Local evaluation datasets | Implemented | `agent-qa.ts` | This repository | Own tests | Says nothing about real agents |
 | H27 | Real-agent qualification | Implemented | `benchmarks/agent-qualification/` | Decisions in this table | 16 tasks with positive, negative and mutant controls in CI | Synthetic repositories. Codex not measured since October |
-| H28 | Tasklets | Deprecated | `tasklet-rail.ts` | None seen | Nothing runs the templates | Skills and host commands replace them |
+| H28 | Tasklets | Removed | None | None seen | Nothing ran the templates | Removed for 2.0 on 2026-12-25. Skills and host commands replace them |
 | H29 | Cost and resilience warnings | Partial | `governance.ts`, docs | None seen | Governance suite | No live limits; the host has them. Not extended |
 | H30 | Native reducers | Implemented | `native/` | Only with `--native` | Native tests in CI | No measured need. Frozen |
-| H31 | Reports, dashboard, observability | Partly deprecated | `report-rail.ts`, `dashboard-rail.ts`, `obs` | Release check | Report suites | `obs` deprecated; reports and dashboard stay |
+| H31 | Reports, dashboard, observability | Partly removed | `report-rail.ts`, `dashboard-rail.ts` | Release check | Report suites | `obs` removed for 2.0 on 2026-12-25; reports and dashboard stay |
 | H32 | Live trace viewer | Closed | — | None | — | Contrary to the scope |
 | H33 | Semantic candidates | Implemented | `candidate-store.ts` | Skills, evidence | Candidate suites | A candidate never verifies itself |
 | H34 | Migration between versions | Deferred | One migration with receipt, in `approved-memory.ts` | None | Legacy suite | No format changed incompatibly. Start when one does |
@@ -55,7 +55,7 @@ Every historical theme and every open item of the [tracker](../roadmap/verified-
 | H41 | Apps, gateway, desktop | Closed | — | None | — | Contrary to the scope |
 | H42 | Release and provenance | Implemented | `release.ts`, workflows | Every release | Release suites; protected `main` and tags | npm provenance needs the owner to set up trusted publishing |
 
-Totals: 23 implemented, 6 partial, 1 deferred, 3 deprecated, 1 partly deprecated and 8 closed.
+Totals: 23 implemented, 6 partial, 1 deferred, 3 removed, 1 partly removed and 8 closed.
 
 ## Open items of the tracker
 
@@ -76,7 +76,7 @@ Totals: 23 implemented, 6 partial, 1 deferred, 3 deprecated, 1 partly deprecated
 
 ## What only the owner can decide
 
-1. Publish v1.8.1 and v1.9.0, and deprecate on npm the versions that can show secrets (all up to 1.8.0).
+1. Done on 2026-12-25: v1.8.1 and v1.9.0 are published, and npm marks every version up to 1.8.0 as deprecated.
 2. Set up trusted publishing on npmjs.com.
-3. Remove the four deprecated rails in 2.0, and whether specs become part of Change Contracts.
+3. When to release 2.0 (the deprecated rails are already removed on `main`), and whether specs become part of Change Contracts.
 4. Turn on Dependabot alerts for the repository.

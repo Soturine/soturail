@@ -28,6 +28,6 @@ Schema:
 }
 ```
 
-Resources include status, report, agent report, Project Brain brief, schema check, v1 readiness, benchmark, native candidates, baseline, dashboard, host export and host doctor artifacts when present.
+Resources include status, report, agent report, schema check, v1 readiness, benchmark, native candidates, baseline, dashboard, host export and host doctor artifacts when present.
 
 The manifest does not expose `.soturail/raw`, shell execution, write tools or destructive MCP tools. Missing artifacts are warnings with next commands, not crashes.

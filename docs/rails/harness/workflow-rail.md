@@ -113,7 +113,6 @@ Verification connects:
 Evidence packs include:
 
 - workflow metadata and state;
-- Project Brain profile and claim/gap/stale counts when available;
 - plan, task, review and verify paths;
 - run workspace pointers where available;
 - command raw IDs and offload IDs;
@@ -128,14 +127,14 @@ Evidence packs include:
 - native candidate report path when available;
 - baseline snapshot report path when available;
 - engine status and TypeScript fallback note.
-- unified status, local report, dashboard, observability and read-only MCP report resource paths when available.
+- unified status, local report, dashboard and read-only MCP report resource paths when available.
 
 SotuRail does not claim build, test, audit, npm pack, publish or GitHub release success unless those results exist as local evidence.
 
 v0.9.0 also lets workflow evidence point to performance readiness:
 
 ```bash
-soturail bench run --suite brain
+soturail bench run --suite all
 soturail native candidates
 soturail self baseline --check
 soturail workflow evidence <id>
@@ -179,7 +178,6 @@ Workflow evidence can now point to:
 .soturail/reports/latest.json
 .soturail/reports/latest.html
 .soturail/dashboard/index.html
-.soturail/observability/timeline.json
 .soturail/mcp/report-resources.json
 ```
 
@@ -190,7 +188,7 @@ These are still local artifacts. Workflow evidence does not upload telemetry and
 Workflow Rail is the natural parent for the newer harness/session/task planning docs:
 
 - [`harness-lifecycle-rail.md`](harness-lifecycle-rail.md): instructions, state, verification, scope and session handoff.
-- [`multi-agent-workflow-templates.md`](../tasklets/multi-agent-workflow-templates.md): researcher, analyst, writer, verifier and reviewer role-pack templates.
+- [`multi-agent-workflow-templates.md`](multi-agent-workflow-templates.md): researcher, analyst, writer, verifier and reviewer role-pack templates.
 - [`evidence-provenance-rail.md`](../evidence/evidence-provenance-rail.md): workflow evidence sidecars and verification status.
 - [`agent-governance-rail.md`](../governance/agent-governance-rail.md): trace, ledger and approval records for long-running workflows.
 - [`resilience-rail.md`](../governance/resilience-rail.md): retry/fallback/rate-limit policy notes for workflows that depend on external agent/model providers.

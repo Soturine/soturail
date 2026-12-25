@@ -64,13 +64,13 @@ These commands do not publish to npm or create GitHub releases.
 v0.9.0 adds performance evidence for release readiness:
 
 ```bash
-soturail bench run --suite brain
+soturail bench run --suite all
 soturail native candidates
 soturail self baseline --check
 soturail release check
 ```
 
-Release preflight warns when benchmark/native/baseline/status/report/dashboard/observability reports are missing, but native unavailability is not a release failure. A broken TypeScript fallback is a release blocker.
+Release preflight warns when benchmark/native/baseline/status/report/dashboard reports are missing, but native unavailability is not a release failure. A broken TypeScript fallback is a release blocker.
 
 For v0.10.0 local report evidence, run:
 

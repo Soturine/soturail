@@ -34,8 +34,6 @@ Stable v1 JSON artifacts are local files designed for humans, CI and coding agen
 - `soturail.skills.report.v2`
 - `soturail.skill-pack.v2`
 - `soturail.skill-source-map.v1`
-- `soturail.tasklet.v1`
-- `soturail.tasklet.simulation.v1`
 
 ## Required Principles
 

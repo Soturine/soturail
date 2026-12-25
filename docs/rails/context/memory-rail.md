@@ -165,17 +165,6 @@ summary: Always verify packed CLI by installing the .tgz in a clean temp project
 status: approved
 ```
 
-## Relationship With Project Brain
-
-Rules:
-
-- private or pending memory stays local;
-- approved memory can become a source hint, not an unchecked fact;
-- recurring memory should link to a claim, decision, bug or gap when possible;
-- brain exports should prefer source references and concise summaries over long copied notes.
-
-v0.8.1 keeps memory-to-brain conservative: use `soturail brain consolidate --dry-run` before deriving rules from repeated memories, and use `soturail brain stale --repair-plan` when a memory points at evidence that moved or changed.
-
 ## Privacy And Redaction
 
 Memory Rail must not make secrets easier to leak.

@@ -58,7 +58,7 @@ soturail skills discover          # the old pack now reports legacy_superseded
 
 Remove the old pack after review.
 
-## Deprecated (removal target v2.0.0)
+## Deprecated (removed in [v2.0](migration-v2.md))
 
 | Deprecated | Use instead |
 |---|---|

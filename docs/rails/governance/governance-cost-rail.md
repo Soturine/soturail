@@ -18,7 +18,6 @@ SotuRail should not manage provider billing by default. It should provide local 
 - missing role packs;
 - missing offload/recovery pointers;
 - dynamic workflow/subagent risk;
-- stale Project Brain evidence;
 - benchmark/report age;
 - missing release evidence.
 
@@ -57,7 +56,6 @@ soturail context pack --role reviewer
 soturail agents lint
 soturail mcp exposure
 soturail report build
-soturail brain stale --repair-plan
 ```
 
 ## Non-Goals
@@ -74,7 +72,6 @@ soturail brain stale --repair-plan
 | --- | --- |
 | Context Intelligence | context size and selection risk |
 | Report Rail | human/agent-visible risk cards |
-| Observability Rail | local event trends |
 | Policy Rail | approvals and risky action gates |
 | MCP Report Resources | exposure inventory |
 | Workflow Rail | phase depth and evidence completeness |

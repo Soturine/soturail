@@ -27,17 +27,17 @@ Primary artifacts:
 .soturail/reports/diff.md
 ```
 
-Reports aggregate unified status, eval results, benchmarks, native candidates, baseline snapshots, Project Brain health, workflow evidence, harness and diagram status, release readiness and agent readiness. Missing inputs produce warnings and next commands instead of crashes.
+Reports aggregate unified status, eval results, benchmarks, native candidates, baseline snapshots, workflow evidence, harness and diagram status, release readiness and agent readiness. Missing inputs produce warnings and next commands instead of crashes.
 
 SotuRail reports are local artifacts. They are designed for humans, CI and coding agents. They do not upload telemetry or require a dashboard server.
 
 `report github-summary` writes Markdown that is safe to append to `$GITHUB_STEP_SUMMARY` in GitHub Actions.
 
-`report diff` compares the latest report against the previous report preserved in `.soturail/reports/history/`. It tracks warning count, brain suspect/stale count, benchmark cases, native candidates, baseline failures and release check changes.
+`report diff` compares the latest report against the previous report preserved in `.soturail/reports/history/`. It tracks warning count, benchmark cases, native candidates, baseline failures and release check changes.
 
 ## v0.10.1 Polish
 
-- `report latest` shows `brain_status` and safe next commands.
+- `report latest` shows safe next commands.
 
 ## v1 Stable Contract
 
@@ -45,16 +45,8 @@ SotuRail reports are local artifacts. They are designed for humans, CI and codin
 - `report doctor` verifies that report JSON is parseable and suggests `soturail self schemas --check`.
 - `report diff` writes a status such as `no_previous_report`, `missing_latest_report` or `compared`.
 - `report redact` prints redaction kinds and counts without leaking secret values.
-- Agent reports keep stale/suspect Project Brain warnings separate from verified facts.
 
 Report sections about releases, eval, benchmarks, native reducers and baselines describe SotuRail itself and appear only in its own repository.
-
-If Project Brain has high suspect/stale counts, reports explain that evidence may be old rather than code being broken. Use:
-
-```bash
-soturail brain stale --repair-plan
-soturail brain consolidate --dry-run
-```
 
 ## Related Evidence, Eval And Governance Docs
 
