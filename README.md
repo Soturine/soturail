@@ -14,6 +14,8 @@ AI understands.
 SotuRail organizes, constrains and proves.
 ```
 
+**[See how it works on the website](https://soturine.github.io/soturail/)** ([em português](https://soturine.github.io/soturail/pt/)).
+
 It is not another coding agent, a model gateway, a cloud service or a sandbox. It needs no account.
 
 ## When to use it
