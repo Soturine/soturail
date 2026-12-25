@@ -16,7 +16,7 @@ The owner asked for the partial and pending items to be finished. The tables bel
 | H36, CON-002 | Implemented | Decisions with reasons and open questions in the contract. An open question blocks readiness | A list, not a graph |
 | MCP-SKL | Implemented, no host yet | Checked in Claude Code 2.1.317: it connects and uses the tools, but does not support the Skills extension | Codex, Cursor and Gemini were not checked |
 | H09 | Implemented | The reminder of the hook was seen in a real Claude Code session, in print mode: it appeared once and the agent said that the change was not verified | One session |
-| H42 | Implemented, last step open | A tag asks for the npm publication and the owner approves it on GitHub | Needs the trust set on npm, then a first release |
+| H42 | Implemented | A tag asks for the npm publication and the owner approves it on GitHub | v2.1.0 was published this way: same bytes as the signed tarball, with npm provenance |
 | H34 | Deferred, as before | No stored format changed in an incompatible way, also not in this round, so there is nothing to migrate | — |
 
 **Codex, measured again.** 12 small tasks, once with and once without the Skills of 2.0.0 ([report](../../benchmarks/agent-qualification/results/codex-2.0.0-20261225.report.md)): 11 of 12 solved in both cases, with the same task failed in both, and 123,524 tokens on average against 90,521. That is 1.36 times, where October had 2.2 to 2.6 times. The shorter instructions are the likely reason, but the Codex version changed too, and one run of each task does not separate the two.
@@ -76,7 +76,7 @@ Also done: Dependabot alerts are on, `agents install` adds a block and keeps the
 | H39 | Agent evolution loop | Closed | — | None | — | Reviewed experiments with the benchmark cover the need |
 | H40 | Conductor | Closed | — | None | — | Hosts coordinate agents |
 | H41 | Apps, gateway, desktop | Closed | — | None | — | Contrary to the scope |
-| H42 | Release and provenance | Implemented | `release.ts`, workflows | Every release | Release suites; protected `main` and tags | npm provenance needs the owner to set up trusted publishing |
+| H42 | Release and provenance | Implemented | `release.ts`, workflows | Every release | Release suites; protected `main` and tags | npm provenance since v2.1.0 |
 
 Totals: 23 implemented, 6 partial, 1 deferred, 3 removed, 1 partly removed and 8 closed.
 
@@ -100,6 +100,6 @@ Totals: 23 implemented, 6 partial, 1 deferred, 3 removed, 1 partly removed and 8
 ## What only the owner can decide
 
 1. Done on 2026-12-25: v1.8.1 and v1.9.0 are published, and npm marks every version up to 1.8.0 as deprecated.
-2. Set up trusted publishing on npmjs.com.
-3. Whether specs become part of Change Contracts.
-4. Turn on Dependabot alerts for the repository.
+2. Done on 2026-12-25: npm trusts the GitHub workflow, and v2.1.0 was published by it.
+3. Done in v2.1.0: a Change Contract can be created from a spec.
+4. Done on 2026-12-25: Dependabot alerts are on.

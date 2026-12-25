@@ -135,15 +135,15 @@ Remove-Item Env:NPM_CONFIG_OTP
 
 `.github/workflows/npm-publish.yml` publishes without a token. When a version tag is pushed, Release Provenance builds and signs the package and then starts this workflow, which waits for an approval in the environment `npm`. After the approval it verifies the attestation and publishes those same bytes; npm adds provenance by itself.
 
-To release: push the tag, open the run on the Actions page, choose "Review deployments" and approve. If the run was rejected or failed, start it again with `gh workflow run npm-publish.yml --ref vX.Y.Z`.
+To release: push the tag, open the run on the Actions page, choose "Review deployments" and approve. If the run was rejected or failed, start it again with `gh workflow run npm-publish.yml --ref vX.Y.Z`. npm can take a few minutes to show the new version after the run succeeds; v2.1.0 took about four.
 
-The environment exists since 2026-12-25. It accepts only `v*` tags and the owner approves. The other half is done once by an owner of the npm package, who confirms with two-factor authentication:
+Both halves are set since 2026-12-25, and v2.1.0 was the first version published this way. The environment accepts only `v*` tags and the owner approves. The trust on npm is set once by an owner of the package, who confirms with two-factor authentication:
 
 ```bash
 npx npm@latest trust github soturail --repo Soturine/soturail --file npm-publish.yml --env npm --allow-publish
 ```
 
-The same can be done on npmjs.com, in the settings of `soturail`: trusted publisher, GitHub Actions, `Soturine/soturail`, workflow `npm-publish.yml`, environment `npm`. Publish the next version within two days, because an unused configuration expires. After the first publication works, choose "Require two-factor authentication and disallow tokens" for the package. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers).
+The same can be done on npmjs.com, in the settings of `soturail`: trusted publisher, GitHub Actions, `Soturine/soturail`, workflow `npm-publish.yml`, environment `npm`. If the trust is ever set again, publish within two days, because an unused configuration expires. With the publication working, choose "Require two-factor authentication and disallow tokens" for the package. Requirements: [npm documentation](https://docs.npmjs.com/trusted-publishers).
 
 ## Protection of `main` and version tags
 

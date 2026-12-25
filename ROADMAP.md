@@ -27,7 +27,6 @@ Measured with an automatic check of the result ([October](docs/audits/v1.7.0-rea
 
 | Work | Start when |
 |---|---|
-| Publish to npm from GitHub | The owner sets the trust on npm; see the [release workflow](docs/reference/commands/release-workflow.md) |
 | Check the MCP Skills extension again | A host announces support for it. Claude Code 2.1.317 does not |
 | Migration of stored artifacts between versions | A stored format has to change in an incompatible way |
 
