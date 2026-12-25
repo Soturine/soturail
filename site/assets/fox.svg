@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112">
+  <symbol id="fox" viewBox="0 0 128 112">
+    <path d="M20 40 36 6l20 23h16L92 6l16 34-9 36c-6 22-22 31-35 31S35 98 29 76L20 40Z" fill="#f26419"/>
+    <path d="M39 49c11-9 39-9 50 0l-6 22c-4 13-12 20-19 20s-15-7-19-20l-6-22Z" fill="#fff"/>
+    <circle cx="48" cy="57" r="5" fill="#10243a"/><circle cx="80" cy="57" r="5" fill="#10243a"/><path d="M57 69h14l-7 7-7-7Z" fill="#10243a"/>
+  </symbol>
+  <use href="#fox"/>
+</svg>

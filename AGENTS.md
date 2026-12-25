@@ -26,6 +26,12 @@ Use this file as the concise entrypoint for agents working in a SotuRail reposit
 - Future dependencies and status: `ROADMAP.md` and the implementation tracker
 - History: `CHANGELOG.md` and `docs/releases/`
 
+## Website
+
+- `site/` builds <https://soturine.github.io/soturail/> in English and Portuguese. Every push to `main` publishes it. Commands, options, Skills, terminal output, version and release notes come from the repository; never write them by hand there.
+- When a change adds, improves or removes something users notice, update `site/content.mjs` in the same change, in both languages: `uses` for what it does (with a scene in `site/captures.mjs`), `commands.pt` for the translation of a command, `limits` for what it does not do.
+- Check with `npm run site`. It fails on a cited command that no longer exists and lists the commands without a translation.
+
 ## Validation and release
 
 After a focused change, run its module tests and typecheck/build as appropriate. Before release run build, typecheck, full tests, docs check, full audit, MCP smoke, architecture check, native tests, release preflight, and package verification. Preserve honest blockers and known limitations.

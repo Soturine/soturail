@@ -39,6 +39,9 @@ jobs:
       - run: npm run docs:check
       - run: node dist/cli.js mcp smoke
       - run: node dist/cli.js self architecture --check
+      # Fails when the site cites a command, an option or a behavior that this change removed.
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: node site/build.mjs
       - if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         uses: actions/setup-python@v6
         with:
