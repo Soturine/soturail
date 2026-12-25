@@ -148,7 +148,8 @@ The agent is the main user. The CLI serves people, CI and diagnostics:
 # context
 soturail index
 soturail read README.md --query "architecture"
-soturail deps docs zod                    # installed version and the docs it ships
+soturail deps docs zod                    # installed version and the docs it ships (offline)
+soturail deps fetch zod@4.6.7             # docs and types of a version you have not installed
 
 # evidence
 soturail run -- npm test
@@ -183,7 +184,7 @@ SotuRail is a **guardrail, not a sandbox**. It confines caller-controlled paths 
 ## Known limitations
 
 - **No measured gain for agents yet.** In a [12-task pilot](docs/audits/2026-12-24-evolution-ledger.md) on small tasks, one agent did equally well with and without SotuRail and never chose to use it.
-- `structural.impact` is unavailable. `deps docs` is experimental and reads npm and Python packages only.
+- `structural.impact` is unavailable. `deps docs` and `deps fetch` are experimental and know npm and Python packages only.
 - Loading Skills through the MCP extension was tested with a protocol client, not with a real host.
 - Receipts and evidence are local files: whoever can write to `.soturail/` can forge them.
 - Attestation confirms an interactive approval, not which person was at the keyboard.

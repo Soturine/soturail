@@ -242,9 +242,18 @@ const V2_EXTENSIONS: Extension[] = [
     display: { en: { title: "Version-matched dependency docs", summary: "Compare declared, locked and installed versions of an npm or Python package and list the documents shipped with it." }, "pt-BR": { title: "Docs de dependência por versão", summary: "Compara as versões declarada, travada e instalada de um pacote npm ou Python e lista os documentos que vieram com ele." } },
     inputs: [{ name: "package", type: "package-name", required: true }],
     trust: { producesObservedFacts: true },
-    providers: { class: "dependency-docs", candidates: [{ id: "installed-package", kind: "native", status: "implemented" }, { id: "official-docs", kind: "optional", status: "planned" }], fallback: "semantic-worker" },
+    providers: { class: "dependency-docs", candidates: [{ id: "installed-package", kind: "native", status: "implemented" }, { id: "registry", kind: "optional", status: "implemented" }], fallback: "semantic-worker" },
     availability: "degraded",
-    limitations: ["npm and Python packages only, and only what the package ships; online documentation is not fetched. When it does not answer the question, the agent cites the upstream source and version it used."]
+    limitations: ["npm and Python packages only, and only what the package ships. Offline: documents of a version that is not installed come from dependency.fetch. When it does not answer the question, the agent cites the upstream source and version it used."]
+  },
+  {
+    id: "dependency.fetch", maturity: "experimental", cli: "deps fetch <package@version>", output: "soturail.dependency-fetch.v1", read: "project", write: "soturail-state", scope: "local-state", network: "optional", semanticKey: "dependency_fetch",
+    display: { en: { title: "Docs of a version that is not installed", summary: "Download the README, changelog and type declarations of one exact npm or PyPI version, without installing or running it." }, "pt-BR": { title: "Docs de uma versão não instalada", summary: "Baixa README, changelog e tipos de uma versão exata do npm ou do PyPI, sem instalar nem executar o pacote." } },
+    inputs: [{ name: "packageVersion", type: "exact-package-version", required: true }],
+    trust: { producesObservedFacts: true },
+    providers: { class: "dependency-docs", candidates: [{ id: "registry", kind: "native", status: "implemented" }], fallback: "semantic-worker" },
+    availability: "available",
+    limitations: ["Uses the network and tells the registry which package is asked for. PyPI gives only the README."]
   },
   {
     id: "structural.impact", maturity: "planned", cli: null, output: "soturail.impact.v1", read: "workspace", write: "none", scope: "none", semanticKey: "structural_impact",
