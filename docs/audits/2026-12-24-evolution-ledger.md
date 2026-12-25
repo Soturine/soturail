@@ -186,4 +186,5 @@ With permissions that the prompt did not state, one refused command made the age
 | Codex | Another subscription |
 | MCP arm, and v1.7.1 against v1.8 | Agents did not call SotuRail in these tasks, so the arms could not differ in success |
 | RTK, Serena, CodeGraph and others side by side | A perfect provider showed no gain in success; published studies are in the [research index](../ecosystem/2026-external-research-master-index.md#second-review-of-2026-12-24) |
-| Hooks and MCP Skills in an interactive session | Needs a person |
+| Hook reminder in an interactive session | Needs a person |
+| MCP Skills in Claude Code | [Not supported with `claude -p`](https://code.claude.com/docs/en/skills), so it needs a person. Claude Code 2.1.358 connected to the server. A client written for this check read all 8 Skills with protocol 2026-07-28; every digest, size and error code was as the specification asks |
