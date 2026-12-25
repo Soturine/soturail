@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- New symbol and logotype: a fox whose body is the letter S and a railway line. It is in the README, on the website and in `docs/assets/`, with versions for light and dark backgrounds.
+- Website: a train waits at the signal and leaves when the check passes, a ticket fills in as the page scrolls through the five stops, and the terminal scenes play when they open. Everything stays still for readers who prefer reduced motion.
+
 ## [2.1.0] - 2026-12-25
 
 See `docs/releases/RELEASE_NOTES_v2.1.0.md`.
